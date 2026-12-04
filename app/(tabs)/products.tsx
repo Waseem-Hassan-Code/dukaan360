@@ -1,0 +1,187 @@
+import { useEffect, useState } from 'react';
+import { FlatList, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { alpha, colors, enterItem, popIn, radius, shadows, space } from '@/theme';
+import {
+  Badge,
+  Chip,
+  ChipRow,
+  ClayTint,
+  EmptyState,
+  Field,
+  Header,
+  Icon,
+  IconButton,
+  PressableScale,
+  Row,
+  TAB_BAR_SPACE,
+  Text,
+} from '@/components/ui';
+import { useQuery } from '@/db/hooks';
+import { listProducts, type StockFilter } from '@/db/products';
+import { listCategories } from '@/db/categories';
+import type { Product } from '@/db/types';
+import { useSettings } from '@/state/settings';
+import { formatMoney, formatQty, type MoneyFormat } from '@/lib/money';
+
+function StockBadge({ p }: { p: Product }) {
+  if (!p.trackStock) return <Badge label="Not tracked" />;
+  if (p.stockQty <= 0) return <Badge label="Out of stock" tone="danger" />;
+  if (p.stockQty <= p.reorderLevel) return <Badge label={`Low · ${formatQty(p.stockQty)} ${p.unit}`} tone="warning" />;
+  return <Badge label={`${formatQty(p.stockQty)} ${p.unit}`} tone="success" />;
+}
+
+function ProductRow({ p, money, index }: { p: Product; money: MoneyFormat; index: number }) {
+  const accent = p.categoryColor ?? colors.muted;
+  return (
+    <Animated.View entering={enterItem(index)}>
+      <PressableScale
+        pressedScale={0.98}
+        onPress={() => router.push({ pathname: '/product/[id]', params: { id: String(p.id) } })}
+        accessibilityLabel={`${p.name}, ${formatMoney(p.retailPrice, money)}`}
+      >
+        <View style={styles.row}>
+          <View style={[styles.swatch, { backgroundColor: alpha(accent, 0.16) }]}>
+            <Icon name="tag-outline" size={20} color={accent} />
+          </View>
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text variant="bodyStrong" numberOfLines={1}>
+              {p.name}
+            </Text>
+            <Text variant="caption" tone="muted" numberOfLines={1}>
+              {[p.categoryName, p.barcode ?? p.sku].filter(Boolean).join(' · ') || 'No barcode'}
+            </Text>
+            <StockBadge p={p} />
+          </View>
+          <View style={{ alignItems: 'flex-end', gap: 2 }}>
+            <Text variant="amount">{formatMoney(p.retailPrice, money)}</Text>
+            {p.wholesalePrice != null ? (
+              <Row gap={3}>
+                <Icon name="truck-outline" size={13} color={colors.teal} />
+                <Text variant="caption" tone="teal">
+                  {formatMoney(p.wholesalePrice, money)}
+                </Text>
+              </Row>
+            ) : null}
+          </View>
+        </View>
+      </PressableScale>
+    </Animated.View>
+  );
+}
+
+export default function Products() {
+  const params = useLocalSearchParams<{ stock?: StockFilter }>();
+  const insets = useSafeAreaInsets();
+  const { money } = useSettings();
+  const [search, setSearch] = useState('');
+  const [stock, setStock] = useState<StockFilter>(params.stock ?? 'all');
+  const [categoryId, setCategoryId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (params.stock) setStock(params.stock);
+  }, [params.stock]);
+
+  const { data: products } = useQuery(
+    (db) => listProducts(db, { search, stock, categoryId, limit: 1000 }),
+    [search, stock, categoryId],
+    ['products', 'categories', 'stock'],
+  );
+  const { data: categories } = useQuery((db) => listCategories(db), [], ['categories', 'products']);
+
+  const header = (
+    <View style={{ gap: space.md }}>
+      <View style={{ paddingHorizontal: space.lg }}>
+        <Header
+          title="Products"
+          subtitle={products ? `${products.length} item${products.length === 1 ? '' : 's'}` : ' '}
+          right={
+            <Row>
+              <IconButton icon="shape-outline" accessibilityLabel="Categories" onPress={() => router.push('/categories')} />
+              <IconButton
+                icon="barcode-scan"
+                accessibilityLabel="Find product by barcode"
+                onPress={() => router.push({ pathname: '/scanner', params: { mode: 'find' } })}
+              />
+            </Row>
+          }
+        />
+        <Field value={search} onChangeText={setSearch} placeholder="Search name, SKU or barcode" icon="magnify" autoCorrect={false} />
+      </View>
+      <ChipRow>
+        <Chip label="All" selected={stock === 'all'} onPress={() => setStock('all')} />
+        <Chip label="Low stock" icon="alert-outline" selected={stock === 'low'} onPress={() => setStock('low')} color={colors.warning} />
+        <Chip label="Out of stock" icon="close-circle-outline" selected={stock === 'out'} onPress={() => setStock('out')} color={colors.danger} />
+        {categories?.map((c) => (
+          <Chip
+            key={c.id}
+            label={c.name}
+            dot={c.color}
+            color={c.color}
+            selected={categoryId === c.id}
+            onPress={() => setCategoryId(categoryId === c.id ? null : c.id)}
+          />
+        ))}
+      </ChipRow>
+    </View>
+  );
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
+      <FlatList
+        data={products ?? []}
+        keyExtractor={(p) => String(p.id)}
+        ListHeaderComponent={header}
+        ListHeaderComponentStyle={{ marginBottom: space.sm }}
+        contentContainerStyle={{ gap: space.sm, paddingBottom: TAB_BAR_SPACE + insets.bottom + 80 }}
+        renderItem={({ item, index }) => (
+          <View style={{ paddingHorizontal: space.lg }}>
+            <ProductRow p={item} money={money} index={index} />
+          </View>
+        )}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        ListEmptyComponent={
+          products ? (
+            <EmptyState
+              icon="package-variant"
+              title={search || stock !== 'all' || categoryId ? 'Nothing here' : 'No products yet'}
+              message={search || stock !== 'all' || categoryId ? 'Try a different search or filter.' : 'Add your first product, or scan its barcode.'}
+              action={search || stock !== 'all' || categoryId ? undefined : 'Add product'}
+              onAction={() => router.push({ pathname: '/product/[id]', params: { id: 'new' } })}
+            />
+          ) : null
+        }
+      />
+      <Animated.View entering={popIn(250)} style={[styles.fab, { bottom: TAB_BAR_SPACE + insets.bottom }]}>
+        <PressableScale
+          haptic
+          pressedScale={0.9}
+          accessibilityLabel="Add product"
+          onPress={() => router.push({ pathname: '/product/[id]', params: { id: 'new' } })}
+        >
+          <ClayTint color={colors.primary} rounded="lg" style={styles.fabFace}>
+            <Icon name="plus" size={30} color={colors.white} />
+          </ClayTint>
+        </PressableScale>
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    boxShadow: shadows.soft,
+  },
+  swatch: { width: 46, height: 46, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  fab: { position: 'absolute', right: space.xl },
+  fabFace: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
+});

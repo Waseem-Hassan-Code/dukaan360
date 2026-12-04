@@ -1,0 +1,25 @@
+{
+  "name": "dukaan360",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "setup": "npx expo install expo-router expo-sqlite expo-camera expo-haptics expo-audio expo-print expo-sharing expo-linear-gradient expo-font expo-splash-screen expo-localization expo-status-bar expo-system-ui expo-constants expo-linking @expo/vector-icons @expo-google-fonts/nunito react-native-reanimated react-native-worklets react-native-svg react-native-safe-area-context react-native-screens react-native-gesture-handler && npx expo install --fix",
+    "start": "expo start",
+    "android": "expo run:android",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/lib/__tests__/*.test.ts src/db/__tests__/*.test.ts"
+  },
+  "dependencies": {
+    "expo": "~58.0.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^6.0.0"
+  }
+}

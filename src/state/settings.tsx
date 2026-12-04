@@ -1,0 +1,148 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import Storage from 'expo-sqlite/kv-store';
+import { getLocales } from 'expo-localization';
+import { currencyInfo } from '@/lib/currencies';
+import type { PricingSettings, TaxMode } from '@/lib/cart';
+import type { MoneyFormat } from '@/lib/money';
+import type { ReceiptBusiness } from '@/lib/receiptHtml';
+import { configureFeedback } from './feedback';
+
+export type Settings = {
+  onboarded: boolean;
+  businessName: string;
+  address: string;
+  phone: string;
+  taxIdLabel: string;
+  taxId: string;
+
+  currency: string;
+  /** Decimals shown and charged (0–3). Defaults to the currency's ISO digits. */
+  decimals: number;
+
+  taxEnabled: boolean;
+  taxLabel: string;
+  /** Basis points: 1700 = 17%. */
+  taxRate: number;
+  taxMode: TaxMode;
+
+  receiptFooter: string;
+  invoicePrefix: string;
+
+  beep: boolean;
+  haptics: boolean;
+  /** Bluetooth/USB scanners type like a keyboard: keep a focused input without the on-screen keyboard. */
+  hardwareScanner: boolean;
+  /** Ask before selling more than the stock on hand. */
+  warnOutOfStock: boolean;
+};
+
+const KEY = 'dukaan360.settings.v1';
+
+function deviceDefaults(): { currency: string; locale: string } {
+  try {
+    const l = getLocales()[0];
+    return { currency: l?.currencyCode ?? 'USD', locale: l?.languageTag ?? 'en-US' };
+  } catch {
+    return { currency: 'USD', locale: 'en-US' };
+  }
+}
+
+export function defaultSettings(): Settings {
+  const { currency } = deviceDefaults();
+  return {
+    onboarded: false,
+    businessName: '',
+    address: '',
+    phone: '',
+    taxIdLabel: 'Tax ID',
+    taxId: '',
+    currency,
+    decimals: currencyInfo(currency).digits,
+    taxEnabled: false,
+    taxLabel: 'Tax',
+    taxRate: 0,
+    taxMode: 'exclusive',
+    receiptFooter: 'Thank you for shopping with us!',
+    invoicePrefix: 'INV-',
+    beep: true,
+    haptics: true,
+    hardwareScanner: false,
+    warnOutOfStock: true,
+  };
+}
+
+function load(): Settings {
+  const base = defaultSettings();
+  try {
+    const raw = Storage.getItemSync(KEY);
+    if (!raw) return base;
+    return { ...base, ...(JSON.parse(raw) as Partial<Settings>) };
+  } catch {
+    return base;
+  }
+}
+
+type SettingsApi = {
+  settings: Settings;
+  update: (patch: Partial<Settings>) => void;
+  locale: string;
+  money: MoneyFormat;
+  pricing: PricingSettings;
+  business: ReceiptBusiness;
+};
+
+const SettingsContext = createContext<SettingsApi | null>(null);
+
+export function SettingsProvider({ children }: { children: ReactNode }) {
+  const [settings, setSettings] = useState<Settings>(load);
+  const locale = useMemo(() => deviceDefaults().locale, []);
+
+  useEffect(() => {
+    configureFeedback({ haptics: settings.haptics, beep: settings.beep });
+  }, [settings.haptics, settings.beep]);
+
+  const update = useCallback((patch: Partial<Settings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        Storage.setItemSync(KEY, JSON.stringify(next));
+      } catch {
+        // Storage failure keeps the in-memory value for this session.
+      }
+      return next;
+    });
+  }, []);
+
+  const api = useMemo<SettingsApi>(
+    () => ({
+      settings,
+      update,
+      locale,
+      money: { currency: settings.currency, decimals: settings.decimals, locale },
+      pricing: {
+        decimals: settings.decimals,
+        taxEnabled: settings.taxEnabled,
+        taxMode: settings.taxMode,
+        defaultTaxRate: settings.taxRate,
+      },
+      business: {
+        name: settings.businessName,
+        address: settings.address,
+        phone: settings.phone,
+        taxIdLabel: settings.taxIdLabel,
+        taxId: settings.taxId,
+        taxLabel: settings.taxLabel,
+        footer: settings.receiptFooter,
+      },
+    }),
+    [settings, update, locale],
+  );
+
+  return <SettingsContext.Provider value={api}>{children}</SettingsContext.Provider>;
+}
+
+export function useSettings(): SettingsApi {
+  const ctx = useContext(SettingsContext);
+  if (!ctx) throw new Error('useSettings must be used inside SettingsProvider');
+  return ctx;
+}

@@ -1,0 +1,126 @@
+import { useState } from 'react';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, enterItem, layoutTransition, radius, shadows, space } from '@/theme';
+import { ClayButton, EmptyState, Field, Header, Icon, PressableScale, Row, Sheet, Text } from '@/components/ui';
+import { useDb, useQuery } from '@/db/hooks';
+import { CATEGORY_COLORS, createCategory, deleteCategory, listCategories, updateCategory } from '@/db/categories';
+import type { Category } from '@/db/types';
+
+export default function Categories() {
+  const db = useDb();
+  const insets = useSafeAreaInsets();
+  const { data: categories } = useQuery((d) => listCategories(d), [], ['categories', 'products']);
+  const [editing, setEditing] = useState<Category | 'new' | null>(null);
+  const [name, setName] = useState('');
+  const [color, setColor] = useState(CATEGORY_COLORS[0]);
+  const [error, setError] = useState<string | null>(null);
+
+  const open = (c: Category | 'new') => {
+    setEditing(c);
+    setName(c === 'new' ? '' : c.name);
+    setColor(c === 'new' ? CATEGORY_COLORS[(categories?.length ?? 0) % CATEGORY_COLORS.length] : c.color);
+    setError(null);
+  };
+
+  const save = async () => {
+    if (!name.trim()) return setError('Enter a name');
+    if (editing === 'new') await createCategory(db, name, color);
+    else if (editing) await updateCategory(db, editing.id, { name, color });
+    setEditing(null);
+  };
+
+  const remove = () => {
+    if (!editing || editing === 'new') return;
+    const c = editing;
+    Alert.alert(`Delete ${c.name}?`, 'Its products stay, without a category.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          await deleteCategory(db, c.id);
+          setEditing(null);
+        },
+      },
+    ]);
+  };
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + 110 }]}>
+        <Header title="Categories" subtitle="Colours show on product tiles" back />
+        {categories && categories.length === 0 ? (
+          <EmptyState icon="shape-outline" title="No categories" message="Group products like Drinks, Snacks or Hardware." />
+        ) : null}
+        {categories?.map((c, i) => (
+          <Animated.View key={c.id} entering={enterItem(i)} layout={layoutTransition}>
+            <PressableScale onPress={() => open(c)} pressedScale={0.98} accessibilityLabel={`Edit ${c.name}`}>
+              <Row style={styles.row}>
+                <View style={[styles.swatch, { backgroundColor: c.color }]} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="bodyStrong">{c.name}</Text>
+                  <Text variant="caption" tone="muted">
+                    {c.productCount ?? 0} product{c.productCount === 1 ? '' : 's'}
+                  </Text>
+                </View>
+                <Icon name="pencil-outline" color={colors.faint} />
+              </Row>
+            </PressableScale>
+          </Animated.View>
+        ))}
+      </ScrollView>
+      <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
+        <ClayButton label="New category" icon="plus" size="lg" onPress={() => open('new')} full />
+      </View>
+
+      <Sheet
+        visible={editing != null}
+        onClose={() => setEditing(null)}
+        title={editing === 'new' ? 'New category' : 'Edit category'}
+        footer={
+          <Row>
+            {editing && editing !== 'new' ? <ClayButton label="Delete" variant="neutral" icon="trash-can-outline" onPress={remove} /> : null}
+            <ClayButton label="Save" icon="check" onPress={save} style={{ flex: 1 }} full />
+          </Row>
+        }
+      >
+        <Field label="Name" value={name} onChangeText={(t) => { setName(t); setError(null); }} error={error} autoFocus />
+        <Text variant="label" tone="soft">
+          Colour
+        </Text>
+        <Row style={{ flexWrap: 'wrap', gap: space.md }}>
+          {CATEGORY_COLORS.map((c) => (
+            <PressableScale key={c} onPress={() => setColor(c)} haptic pressedScale={0.88} accessibilityLabel={`Colour ${c}`} accessibilityState={{ selected: color === c }}>
+              <View style={[styles.colorDot, { backgroundColor: c }, color === c && styles.colorSelected]}>
+                {color === c ? <Icon name="check" size={20} color={colors.white} /> : null}
+              </View>
+            </PressableScale>
+          ))}
+        </Row>
+      </Sheet>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { paddingHorizontal: space.lg, gap: space.sm, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  row: { padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, boxShadow: shadows.soft, gap: space.md },
+  swatch: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    boxShadow: 'inset -3px -4px 6px rgba(0,0,0,0.18), inset 3px 3px 5px rgba(255,255,255,0.35)',
+  },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: colors.bg },
+  colorDot: {
+    width: 44,
+    height: 44,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: 'inset -3px -4px 6px rgba(0,0,0,0.18), inset 3px 3px 5px rgba(255,255,255,0.35)',
+  },
+  colorSelected: { transform: [{ scale: 1.12 }] },
+});

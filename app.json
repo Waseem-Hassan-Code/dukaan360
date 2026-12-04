@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Dukaan360",
+    "slug": "dukaan360",
+    "version": "0.1.0",
+    "orientation": "default",
+    "icon": "./assets/images/icon.png",
+    "scheme": "dukaan360",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F3EEE8",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.waseem.dukaan360"
+    },
+    "android": {
+      "package": "com.waseem.dukaan360",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#F3EEE8"
+      },
+      "permissions": ["android.permission.CAMERA"],
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-localization",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Dukaan360 uses the camera to scan product barcodes.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#F3EEE8"
+        }
+      ]
+    ]
+  }
+}
