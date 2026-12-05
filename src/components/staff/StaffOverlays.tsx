@@ -14,6 +14,7 @@ import { can, ROLE_LABELS } from '@/lib/permissions';
 import { normaliseRecoveryCode, pinProblem, verifyPin } from '@/lib/pin';
 import { friendlyError } from '@/lib/authErrors';
 import { PinPad, type PinPadHandle } from './PinPad';
+import { t, tn } from '@/i18n';
 
 /** Coloured circle with initials. */
 export function StaffAvatar({ staff, size = 56 }: { staff: Pick<Staff, 'name' | 'color'>; size?: number }) {
@@ -74,8 +75,8 @@ function LockScreen() {
 
   useEffect(() => {
     if (wait <= 0) return;
-    const t = setTimeout(() => setWait((w) => w - 1), 1000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setWait((w) => w - 1), 1000);
+    return () => clearTimeout(timer);
   }, [wait]);
 
   if (!locked) return null;
@@ -93,8 +94,8 @@ function LockScreen() {
     pad.current?.shake();
     if (r.reason === 'locked') {
       setWait(r.waitSeconds);
-      setMessage('Too many wrong PINs.');
-    } else setMessage(r.triesLeft <= 2 ? `Wrong PIN. ${r.triesLeft} more ${r.triesLeft === 1 ? 'try' : 'tries'} before a short wait.` : 'Wrong PIN.');
+      setMessage(t('Too many wrong PINs.'));
+    } else setMessage(r.triesLeft <= 2 ? tn('Wrong PIN. {count} more try before a short wait.', 'Wrong PIN. {count} more tries before a short wait.', r.triesLeft) : t('Wrong PIN.'));
   };
 
   return (
@@ -103,13 +104,13 @@ function LockScreen() {
         <Backdrop />
         <Animated.View entering={FadeInDown.duration(300)} style={{ alignItems: 'center', gap: 4 }}>
           <Text variant="overline" tone="muted">
-            {settings.businessName || 'Dukaan360'}
+            {settings.businessName || t('Dukaan360')}
           </Text>
           <Text variant="title" align="center">
-            {who ? `Hi ${who.name.split(' ')[0]}` : 'Who’s using the till?'}
+            {who ? t('Hi {name}', { name: who.name.split(' ')[0] }) : t('Who’s using the till?')}
           </Text>
           <Text variant="body" tone="soft" align="center">
-            {who ? 'Enter your PIN' : 'Tap your name'}
+            {who ? t('Enter your PIN') : t('Tap your name')}
           </Text>
         </Animated.View>
 
@@ -123,7 +124,7 @@ function LockScreen() {
                     setMessage(null);
                   }}
                   pressedScale={0.94}
-                  accessibilityLabel={`${s.name}, ${ROLE_LABELS[s.role]}`}
+                  accessibilityLabel={`${s.name}, ${t(ROLE_LABELS[s.role])}`}
                 >
                   <View style={styles.person}>
                     <StaffAvatar staff={s} />
@@ -131,7 +132,7 @@ function LockScreen() {
                       {s.name}
                     </Text>
                     <Text variant="caption" tone="muted">
-                      {ROLE_LABELS[s.role]}
+                      {t(ROLE_LABELS[s.role])}
                     </Text>
                   </View>
                 </PressableScale>
@@ -143,11 +144,11 @@ function LockScreen() {
             <StaffAvatar staff={who} size={64} />
             <PinPad ref={pad} onSubmit={submit} disabled={wait > 0} accent={who.color ?? colors.primary} />
             <Text variant="label" tone={message ? 'danger' : 'muted'} align="center" style={{ minHeight: 20 }}>
-              {wait > 0 ? `Too many wrong PINs. Try again in ${wait}s.` : (message ?? ' ')}
+              {wait > 0 ? t('Too many wrong PINs. Try again in {wait}s.', { wait }) : (message ?? ' ')}
             </Text>
             <Row style={{ justifyContent: 'center' }}>
-              {staff.length > 1 ? <ClayButton label="Not me" icon="account-switch-outline" variant="ghost" size="sm" onPress={() => setWho(null)} /> : null}
-              {who.role === 'owner' ? <ClayButton label="Forgot PIN?" icon="lock-question" variant="ghost" size="sm" onPress={() => setRecovering(true)} /> : null}
+              {staff.length > 1 ? <ClayButton label={t('Not me')} icon="account-switch-outline" variant="ghost" size="sm" onPress={() => setWho(null)} /> : null}
+              {who.role === 'owner' ? <ClayButton label={t('Forgot PIN?')} icon="lock-question" variant="ghost" size="sm" onPress={() => setRecovering(true)} /> : null}
             </Row>
           </Animated.View>
         )}
@@ -187,12 +188,12 @@ function RecoverySheet({ owner, visible, onClose, onDone }: { owner: Staff | nul
     setError(null);
     const p = pinProblem(pin);
     if (p) return setError(p);
-    if (pin !== pin2) return setError('The two PINs don’t match');
+    if (pin !== pin2) return setError(t('The two PINs don’t match'));
     setBusy(true);
     try {
       if (mode === 'code') {
         const ok = !!settings.staffRecoveryHash && !!settings.staffRecoverySalt && verifyPin(normaliseRecoveryCode(secret), settings.staffRecoverySalt, settings.staffRecoveryHash);
-        if (!ok) throw new Error('That recovery code is not right.');
+        if (!ok) throw new Error(t('That recovery code is not right.'));
       } else {
         await account.confirmPassword(secret);
       }
@@ -211,18 +212,18 @@ function RecoverySheet({ owner, visible, onClose, onDone }: { owner: Staff | nul
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="Reset owner PIN"
-      subtitle={mode === 'code' ? 'Enter the recovery code you wrote down when you turned on staff PINs.' : 'Enter your Dukaan360 account password.'}
-      footer={<ClayButton label="Set new PIN" icon="lock-reset" onPress={save} loading={busy} full />}
+      title={t('Reset owner PIN')}
+      subtitle={mode === 'code' ? t('Enter the recovery code you wrote down when you turned on staff PINs.') : t('Enter your Dukaan360 account password.')}
+      footer={<ClayButton label={t('Set new PIN')} icon="lock-reset" onPress={save} loading={busy} full />}
     >
       {mode === 'code' ? (
-        <Field label="Recovery code" value={secret} onChangeText={setSecret} placeholder="XXXX-XXXX" autoCapitalize="characters" autoCorrect={false} />
+        <Field label={t('Recovery code')} value={secret} onChangeText={setSecret} placeholder={t('XXXX-XXXX')} autoCapitalize="characters" autoCorrect={false} />
       ) : (
-        <Field label={`Password for ${account.user?.email ?? 'your account'}`} value={secret} onChangeText={setSecret} secureTextEntry autoCapitalize="none" />
+        <Field label={t('Password for {email}', { email: account.user?.email ?? t('your account') })} value={secret} onChangeText={setSecret} secureTextEntry autoCapitalize="none" />
       )}
       {account.user && settings.staffRecoveryHash ? (
         <ClayButton
-          label={mode === 'code' ? 'Use my account password instead' : 'Use the recovery code instead'}
+          label={mode === 'code' ? t('Use my account password instead') : t('Use the recovery code instead')}
           variant="ghost"
           size="sm"
           onPress={() => {
@@ -233,12 +234,12 @@ function RecoverySheet({ owner, visible, onClose, onDone }: { owner: Staff | nul
       ) : null}
       {mode === 'password' && !account.user ? (
         <Text variant="caption" tone="warning">
-          No recovery code was saved and you are not signed in to an account. Reinstalling the app and restoring a backup is the only way back in.
+          {t('No recovery code was saved and you are not signed in to an account. Reinstalling the app and restoring a backup is the only way back in.')}
         </Text>
       ) : null}
       <Row style={{ alignItems: 'flex-start' }}>
-        <Field containerStyle={{ flex: 1 }} label="New PIN" value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={6} />
-        <Field containerStyle={{ flex: 1 }} label="Again" value={pin2} onChangeText={setPin2} keyboardType="number-pad" secureTextEntry maxLength={6} />
+        <Field containerStyle={{ flex: 1 }} label={t('New PIN')} value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={6} />
+        <Field containerStyle={{ flex: 1 }} label={t('Again')} value={pin2} onChangeText={setPin2} keyboardType="number-pad" secureTextEntry maxLength={6} />
       </Row>
       {error ? (
         <Text variant="label" tone="danger">
@@ -266,7 +267,7 @@ function ApprovalSheet() {
     const approver = await findByPin(db, pin, (s) => s.id !== current?.id && can(s.role, approval.perm, opts));
     if (approver) {
       successFeedback();
-      toast.show(`Approved by ${approver.name}`, 'success', 'shield-check');
+      toast.show(t('Approved by {name}', { name: approver.name }), 'success', 'shield-check');
       settleApproval(approver);
       return;
     }
@@ -275,7 +276,7 @@ function ApprovalSheet() {
     const n = wrong + 1;
     setWrong(n);
     if (n >= 5) {
-      toast.show('Too many wrong PINs', 'danger');
+      toast.show(t('Too many wrong PINs'), 'danger');
       settleApproval(null);
     }
   };
@@ -284,13 +285,13 @@ function ApprovalSheet() {
     <Sheet
       visible={!!approval}
       onClose={() => settleApproval(null)}
-      title="Approval needed"
-      subtitle={approval ? `${approval.what}: ask a manager or the owner to enter their PIN.` : undefined}
+      title={t('Approval needed')}
+      subtitle={approval ? t('{what}: ask a manager or the owner to enter their PIN.', { what: approval.what }) : undefined}
     >
       <View style={{ alignItems: 'center', paddingVertical: space.sm, gap: space.md }}>
         <PinPad ref={pad} onSubmit={submit} accent={colors.teal} />
         <Text variant="label" tone={wrong ? 'danger' : 'muted'}>
-          {wrong ? 'Not an approving PIN. Try again.' : 'Their PIN, not yours'}
+          {wrong ? t('Not an approving PIN. Try again.') : t('Their PIN, not yours')}
         </Text>
       </View>
     </Sheet>

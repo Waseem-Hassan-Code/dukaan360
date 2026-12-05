@@ -5,6 +5,7 @@ import { Chip, ClayButton, Field, Row, Segmented, Sheet, Text } from '@/componen
 import { formatMoney, moneyToInput, parseMoney, parseQty, type MoneyFormat } from '@/lib/money';
 import { priceFor, type CartProduct, type ComputedLine, type Discount, type SaleKind } from '@/lib/cart';
 import { asPack, baseOf, packLabel } from '@/lib/packs';
+import { t } from '@/i18n';
 
 type DiscountType = 'percent' | 'amount';
 
@@ -70,15 +71,15 @@ export function LineEditor({
 
   const save = () => {
     const q = parseQty(qty);
-    if (q == null || q < 0) return setError('Enter a valid quantity');
+    if (q == null || q < 0) return setError(t('Enter a valid quantity'));
     let override: number | null = null;
     if (price.trim()) {
       const p = parseMoney(price);
-      if (p == null || p < 0) return setError('Enter a valid price');
+      if (p == null || p < 0) return setError(t('Enter a valid price'));
       override = p;
     }
     const d = parseDiscount(dType, dText);
-    if (d === 'invalid') return setError(dType === 'percent' ? 'Discount must be 0–100%' : 'Enter a valid discount');
+    if (d === 'invalid') return setError(dType === 'percent' ? t('Discount must be 0–100%') : t('Enter a valid discount'));
     onSave({ qty: q, priceOverride: override, discount: d });
   };
 
@@ -87,18 +88,18 @@ export function LineEditor({
       visible={!!line}
       onClose={onClose}
       title={line?.name}
-      subtitle={line ? `Price list: ${formatMoney(line.unitPrice, money)} / ${line.unit}` : undefined}
+      subtitle={line ? t('Price list: {money} / {unit}', { money: formatMoney(line.unitPrice, money), unit: line.unit }) : undefined}
       footer={
         <Row>
-          <ClayButton label="Remove" variant="neutral" icon="trash-can-outline" onPress={onRemove} />
-          <ClayButton label="Save" icon="check" onPress={save} style={{ flex: 1 }} full />
+          <ClayButton label={t('Remove')} variant="neutral" icon="trash-can-outline" onPress={onRemove} />
+          <ClayButton label={t('Save')} icon="check" onPress={save} style={{ flex: 1 }} full />
         </Row>
       }
     >
       {product && onSwitchUnit && (baseOf(product).packs?.length ?? 0) > 0 ? (
         <View style={{ gap: space.sm }}>
           <Text variant="label" tone="soft">
-            Sell by
+            {t('Sell by')}
           </Text>
           <Row style={{ flexWrap: 'wrap' }}>
             {[null, ...(baseOf(product).packs ?? [])].map((k) => {
@@ -120,10 +121,10 @@ export function LineEditor({
           </Row>
         </View>
       ) : null}
-      <Field label={`Quantity (${line?.unit ?? 'pc'})`} value={qty} onChangeText={setQty} keyboardType="decimal-pad" selectTextOnFocus />
+      <Field label={t('Quantity ({unit})', { unit: line?.unit ?? 'pc' })} value={qty} onChangeText={setQty} keyboardType="decimal-pad" selectTextOnFocus />
       <Field
-        label="Custom unit price"
-        hint="Leave empty to use the retail or wholesale price."
+        label={t('Custom unit price')}
+        hint={t('Leave empty to use the retail or wholesale price.')}
         value={price}
         onChangeText={setPrice}
         keyboardType="decimal-pad"
@@ -131,12 +132,12 @@ export function LineEditor({
       />
       <View style={{ gap: space.sm }}>
         <Text variant="label" tone="soft">
-          Line discount
+          {t('Line discount')}
         </Text>
         <Segmented
           options={[
-            { value: 'percent', label: 'Percent' },
-            { value: 'amount', label: 'Amount' },
+            { value: 'percent', label: t('Percent') },
+            { value: 'amount', label: t('Amount') },
           ]}
           value={dType}
           onChange={setDType}
@@ -191,18 +192,18 @@ export function CartDiscountEditor({
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="Cart discount"
+      title={t('Cart discount')}
       footer={
         <Row>
-          {current ? <ClayButton label="Remove" variant="neutral" onPress={() => onSave(null)} /> : null}
+          {current ? <ClayButton label={t('Remove')} variant="neutral" onPress={() => onSave(null)} /> : null}
           <ClayButton
-            label="Apply"
+            label={t('Apply')}
             icon="check"
             style={{ flex: 1 }}
             full
             onPress={() => {
               const d = parseDiscount(type, text);
-              if (d === 'invalid') return setError(type === 'percent' ? 'Discount must be 0–100%' : 'Enter a valid amount');
+              if (d === 'invalid') return setError(type === 'percent' ? t('Discount must be 0–100%') : t('Enter a valid amount'));
               onSave(d);
             }}
           />
@@ -211,8 +212,8 @@ export function CartDiscountEditor({
     >
       <Segmented
         options={[
-          { value: 'percent', label: 'Percent', icon: 'percent-outline' },
-          { value: 'amount', label: 'Amount', icon: 'cash' },
+          { value: 'percent', label: t('Percent'), icon: 'percent-outline' },
+          { value: 'amount', label: t('Amount'), icon: 'cash' },
         ]}
         value={type}
         onChange={setType}

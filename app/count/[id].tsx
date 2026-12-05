@@ -36,6 +36,7 @@ import { formatMoney, formatQty, parseQty, roundQty } from '@/lib/money';
 import { formatPackQty } from '@/lib/packs';
 import { countSummary, lineVariance } from '@/lib/stockCount';
 import { Guard } from '@/components/staff/Guard';
+import { t } from '@/i18n';
 
 type Filter = 'all' | 'todo' | 'diff';
 
@@ -72,7 +73,7 @@ function CountScreenInner() {
       const total = await addCounted(db, countId, hit.product.id, add);
       return {
         title: hit.product.name,
-        detail: `${hit.pack ? `+1 ${hit.pack.name} (${formatQty(add)})` : `+1 ${hit.product.unit}`} · counted ${formatQty(total)} ${hit.product.unit}`,
+        detail: t('{added} · counted {qty} {unit}', { added: hit.pack ? `+1 ${hit.pack.name} (${formatQty(add)})` : `+1 ${hit.product.unit}`, qty: formatQty(total), unit: hit.product.unit }),
       };
     },
     [db, countId],
@@ -112,25 +113,25 @@ function CountScreenInner() {
     if (!count) return;
     if (summary.counted === 0) {
       errorFeedback();
-      toast.show('Count at least one product first', 'warning');
+      toast.show(t('Count at least one product first'), 'warning');
       return;
     }
     const changes = summary.short + summary.over;
     const ok = await confirm({
-      title: 'Apply this count?',
+      title: t('Apply this count?'),
       message:
         changes === 0
-          ? `All ${summary.counted} counted products match the record. The count will be closed.`
-          : 'Stock is set to what you counted. Products you did not count stay as they are. This can’t be undone.',
+          ? t('All {counted} counted products match the record. The count will be closed.', { counted: summary.counted })
+          : t('Stock is set to what you counted. Products you did not count stay as they are. This can’t be undone.'),
       details:
         changes === 0
           ? undefined
           : [
-              `${summary.short} short, ${summary.over} extra`,
-              `Difference at cost: ${formatMoney(summary.varianceValue, money)}`,
+              t('{short} short, {over} extra', { short: summary.short, over: summary.over }),
+              t('Difference at cost: {money}', { money: formatMoney(summary.varianceValue, money) }),
             ],
-      confirmLabel: 'Apply',
-      cancelLabel: 'Not yet',
+      confirmLabel: t('Apply'),
+      cancelLabel: t('Not yet'),
       tone: 'success',
       icon: 'clipboard-check-outline',
     });
@@ -139,9 +140,9 @@ function CountScreenInner() {
     try {
       const r = await applyCount(db, countId);
       successFeedback();
-      toast.show(r.changed ? `Stock corrected for ${r.changed} products` : 'Count closed, no differences');
+      toast.show(r.changed ? t('Stock corrected for {changed} products', { changed: r.changed }) : t('Count closed, no differences'));
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not apply', 'danger');
+      toast.show(e instanceof Error ? t(e.message) : t('Could not apply'), 'danger');
     } finally {
       setApplying(false);
     }
@@ -149,10 +150,10 @@ function CountScreenInner() {
 
   const discard = async () => {
     const ok = await confirm({
-      title: 'Discard this count?',
-      message: 'What you counted is thrown away. Nothing in stock changes.',
-      confirmLabel: 'Discard',
-      cancelLabel: 'Keep',
+      title: t('Discard this count?'),
+      message: t('What you counted is thrown away. Nothing in stock changes.'),
+      confirmLabel: t('Discard'),
+      cancelLabel: t('Keep'),
       tone: 'danger',
       icon: 'trash-can-outline',
     });
@@ -172,36 +173,36 @@ function CountScreenInner() {
     <View style={{ gap: space.md }}>
       <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
         <Header
-          title={count ? (count.categoryName ?? 'All products') : 'Count'}
+          title={count ? (count.categoryName ?? t('All products')) : t('Count')}
           subtitle={count ? `${count.number} · ${formatDateTime(count.appliedAt ?? count.createdAt, locale)}` : ' '}
           back
-          right={open ? <IconButton icon="trash-can-outline" color={colors.danger} accessibilityLabel="Discard count" onPress={discard} /> : null}
+          right={open ? <IconButton icon="trash-can-outline" color={colors.danger} accessibilityLabel={t('Discard count')} onPress={discard} /> : null}
         />
         <Clay rounded="xl" style={{ gap: space.sm }}>
           <Row>
-            <Stat label="Counted" value={String(summary.counted)} />
-            <Stat label="Match" value={String(summary.matched)} color={colors.success} />
-            <Stat label="Short" value={String(summary.short)} color={summary.short ? colors.danger : undefined} />
-            <Stat label="Extra" value={String(summary.over)} color={summary.over ? colors.teal : undefined} />
+            <Stat label={t('Counted')} value={String(summary.counted)} />
+            <Stat label={t('Match')} value={String(summary.matched)} color={colors.success} />
+            <Stat label={t('Short')} value={String(summary.short)} color={summary.short ? colors.danger : undefined} />
+            <Stat label={t('Extra')} value={String(summary.over)} color={summary.over ? colors.teal : undefined} />
           </Row>
           <Divider />
           <Row style={{ justifyContent: 'space-between' }}>
             <Text variant="body" tone="soft">
-              {open ? 'Difference at cost' : 'Corrected at cost'}
+              {open ? t('Difference at cost') : t('Corrected at cost')}
             </Text>
             <Text variant="amount" color={summary.varianceValue < 0 ? colors.danger : summary.varianceValue > 0 ? colors.success : colors.ink}>
               {summary.varianceValue > 0 ? '+' : ''}
               {formatMoney(summary.varianceValue, money)}
             </Text>
           </Row>
-          {!open && count ? <Badge label={count.status === 'applied' ? 'Applied to stock' : 'Discarded'} tone={count.status === 'applied' ? 'success' : 'neutral'} /> : null}
+          {!open && count ? <Badge label={count.status === 'applied' ? t('Applied to stock') : t('Discarded')} tone={count.status === 'applied' ? 'success' : 'neutral'} /> : null}
         </Clay>
         {open ? (
           <>
             <Field
               value={search}
               onChangeText={setSearch}
-              placeholder="Scan, or search a product to count"
+              placeholder={t('Scan, or search a product to count')}
               icon="magnify"
               autoCorrect={false}
               returnKeyType="search"
@@ -210,7 +211,7 @@ function CountScreenInner() {
                 <IconButton
                   icon="barcode-scan"
                   size={36}
-                  accessibilityLabel="Scan with camera"
+                  accessibilityLabel={t('Scan with camera')}
                   onPress={() => router.push({ pathname: '/scanner', params: { mode: 'collect', target: 'count' } })}
                 />
               }
@@ -225,7 +226,7 @@ function CountScreenInner() {
                       setSearch('');
                     }}
                     pressedScale={0.98}
-                    accessibilityLabel={`Count ${p.name}`}
+                    accessibilityLabel={t('Count {name}', { name: p.name })}
                   >
                     {i > 0 ? <Divider style={{ marginVertical: 0 }} /> : null}
                     <Row style={styles.result}>
@@ -233,7 +234,7 @@ function CountScreenInner() {
                         {p.name}
                       </Text>
                       <Text variant="caption" tone="muted">
-                        on record {formatQty(p.stockQty)} {p.unit}
+                        {t('on record {qty} {unit}', { qty: formatQty(p.stockQty), unit: p.unit })}
                       </Text>
                     </Row>
                   </PressableScale>
@@ -244,9 +245,9 @@ function CountScreenInner() {
         ) : null}
       </View>
       <ChipRow>
-        <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
-        {todo > 0 ? <Chip label={`Not counted (${todo})`} selected={filter === 'todo'} onPress={() => setFilter('todo')} color={colors.warning} /> : null}
-        <Chip label="Differences" selected={filter === 'diff'} onPress={() => setFilter('diff')} color={colors.danger} />
+        <Chip label={t('All')} selected={filter === 'all'} onPress={() => setFilter('all')} />
+        {todo > 0 ? <Chip label={t('Not counted ({todo})', { todo })} selected={filter === 'todo'} onPress={() => setFilter('todo')} color={colors.warning} /> : null}
+        <Chip label={t('Differences')} selected={filter === 'diff'} onPress={() => setFilter('diff')} color={colors.danger} />
       </ChipRow>
     </View>
   );
@@ -272,14 +273,14 @@ function CountScreenInner() {
                       {item.name}
                     </Text>
                     <Text variant="caption" tone="muted" numberOfLines={1}>
-                      {open ? 'On record' : 'Was'} {formatQty(item.expected)} {item.unit}
-                      {item.counted != null ? ` · counted ${formatPackQty(item.counted, item.unit, item.packs, formatQty)}` : ''}
+                      {open ? t('On record') : t('Was')} {formatQty(item.expected)} {item.unit}
+                      {item.counted != null ? t(' · counted {packQty}', { packQty: formatPackQty(item.counted, item.unit, item.packs, formatQty) }) : ''}
                     </Text>
                   </View>
                   {v == null ? (
-                    <Badge label="Not counted" tone="warning" />
+                    <Badge label={t('Not counted')} tone="warning" />
                   ) : v === 0 ? (
-                    <Badge label="Match" tone="success" icon="check" />
+                    <Badge label={t('Match')} tone="success" icon="check" />
                   ) : (
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text variant="bodyStrong" color={v < 0 ? colors.danger : colors.teal}>
@@ -300,10 +301,10 @@ function CountScreenInner() {
           count ? (
             <EmptyState
               icon="barcode-scan"
-              title={filter === 'all' ? 'Start scanning' : 'Nothing here'}
+              title={filter === 'all' ? t('Start scanning') : t('Nothing here')}
               message={
                 filter === 'all'
-                  ? 'Each scan adds one. A carton’s barcode adds the whole carton. Tap a product to type the quantity.'
+                  ? t('Each scan adds one. A carton’s barcode adds the whole carton. Tap a product to type the quantity.')
                   : undefined
               }
             />
@@ -313,7 +314,7 @@ function CountScreenInner() {
       {open ? (
         <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
           <ClayButton
-            label={summary.counted ? `Apply count · ${summary.counted} items` : 'Apply count'}
+            label={summary.counted ? t('Apply count · {counted} items', { counted: summary.counted }) : t('Apply count')}
             icon="check-all"
             size="lg"
             variant="success"
@@ -358,25 +359,25 @@ function CountSheet({ line, countId, onClose }: { line: StockCountLine | null; c
   if (!line) return <Sheet visible={false} onClose={onClose}>{null}</Sheet>;
 
   const total = (() => {
-    let t = 0;
+    let k = 0;
     for (let i = 0; i < line.packs.length; i++) {
       const n = packQty[i]?.trim() ? parseQty(packQty[i]) : 0;
       if (n == null || n < 0) return null;
-      t += n * line.packs[i].factor;
+      k += n * line.packs[i].factor;
     }
     const l = loose.trim() ? parseQty(loose) : 0;
     if (l == null || l < 0) return null;
-    return roundQty(t + l);
+    return roundQty(k + l);
   })();
 
   const save = async () => {
-    if (total == null) return setError('Enter whole numbers, 0 or more');
+    if (total == null) return setError(t('Enter whole numbers, 0 or more'));
     try {
       await setCounted(db, countId, line.productId, total);
       successFeedback();
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save');
+      setError(e instanceof Error ? t(e.message) : t('Could not save'));
     }
   };
 
@@ -390,11 +391,11 @@ function CountSheet({ line, countId, onClose }: { line: StockCountLine | null; c
       visible={!!line}
       onClose={onClose}
       title={line.name}
-      subtitle={`On record: ${formatQty(line.expected)} ${line.unit}`}
+      subtitle={t('On record: {qty} {unit}', { qty: formatQty(line.expected), unit: line.unit })}
       footer={
         <Row>
-          {line.counted != null ? <ClayButton label="Not counted" variant="neutral" icon="undo" onPress={clear} /> : null}
-          <ClayButton label={total != null ? `Counted ${formatQty(total)} ${line.unit}` : 'Save'} icon="check" onPress={save} style={{ flex: 1 }} full />
+          {line.counted != null ? <ClayButton label={t('Not counted')} variant="neutral" icon="undo" onPress={clear} /> : null}
+          <ClayButton label={total != null ? t('Counted {qty} {unit}', { qty: formatQty(total), unit: line.unit }) : t('Save')} icon="check" onPress={save} style={{ flex: 1 }} full />
         </Row>
       }
     >
@@ -406,7 +407,7 @@ function CountSheet({ line, countId, onClose }: { line: StockCountLine | null; c
               containerStyle={{ flex: 1, minWidth: 110 }}
               label={`${k.name}s (${formatQty(k.factor)})`}
               value={packQty[i] ?? ''}
-              onChangeText={(t) => setPackQty((q) => q.map((x, j) => (j === i ? t : x)))}
+              onChangeText={(text) => setPackQty((q) => q.map((x, j) => (j === i ? text : x)))}
               keyboardType="decimal-pad"
               placeholder="0"
             />
@@ -414,10 +415,10 @@ function CountSheet({ line, countId, onClose }: { line: StockCountLine | null; c
         </Row>
       ) : null}
       <Field
-        label={line.packs.length ? `Loose ${line.unit}` : `Counted (${line.unit})`}
+        label={line.packs.length ? t('Loose {unit}', { unit: line.unit }) : t('Counted ({unit})', { unit: line.unit })}
         value={loose}
-        onChangeText={(t) => {
-          setLoose(t);
+        onChangeText={(text) => {
+          setLoose(text);
           setError(null);
         }}
         keyboardType="decimal-pad"
@@ -428,8 +429,8 @@ function CountSheet({ line, countId, onClose }: { line: StockCountLine | null; c
       {total != null ? (
         <Text variant="label" tone={total - line.expected < 0 ? 'danger' : total - line.expected > 0 ? 'success' : 'muted'}>
           {total === line.expected
-            ? 'Matches the record'
-            : `${total - line.expected > 0 ? '+' : ''}${formatQty(roundQty(total - line.expected))} ${line.unit} against the record`}
+            ? t('Matches the record')
+            : t('{diff} {unit} against the record', { diff: `${total - line.expected > 0 ? '+' : ''}${formatQty(roundQty(total - line.expected))}`, unit: line.unit })}
         </Text>
       ) : null}
       {error ? (
@@ -460,7 +461,7 @@ const styles = StyleSheet.create({
 
 export default function CountScreen() {
   return (
-    <Guard perm="counts" title="Stock count">
+    <Guard perm="counts" title={t('Stock count')}>
       <CountScreenInner />
     </Guard>
   );

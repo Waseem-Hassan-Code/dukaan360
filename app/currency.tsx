@@ -6,6 +6,7 @@ import { Field, Header, Icon, PressableScale, Screen, Text } from '@/components/
 import { CURRENCIES } from '@/lib/currencies';
 import { formatMoney } from '@/lib/money';
 import { useSettings } from '@/state/settings';
+import { t } from '@/i18n';
 
 export default function CurrencyPicker() {
   const { settings, update, locale } = useSettings();
@@ -23,8 +24,8 @@ export default function CurrencyPicker() {
   return (
     <Screen>
       <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
-        <Header title="Currency" subtitle="Prices and receipts use this currency" back />
-        <Field value={q} onChangeText={setQ} placeholder="Search by code or name" icon="magnify" autoCorrect={false} />
+        <Header title={t('Currency')} subtitle={t('Prices and receipts use this currency')} back />
+        <Field value={q} onChangeText={setQ} placeholder={t('Search by code or name')} icon="magnify" autoCorrect={false} />
       </View>
       <FlatList
         data={list}

@@ -1,8 +1,10 @@
+import { isDark } from './scheme';
+
 /**
  * Warm clay palette. Surfaces are soft paper tones; colour is reserved for
  * actions (terracotta = sell, teal = wholesale) and status.
  */
-export const colors = {
+const light = {
   bg: '#F3EEE8',
   bgDeep: '#EAE1D7',
   /** Frosted surface: translucent so the ambient colour behind shows through. */
@@ -21,6 +23,7 @@ export const colors = {
   line: '#E2D7CB',
 
   primary: '#E8673A',
+  /** Primary as text or icon on light/soft grounds. */
   primaryDeep: '#C24E24',
   primarySoft: '#FBE3D7',
   onPrimary: '#FFFFFF',
@@ -40,12 +43,68 @@ export const colors = {
   plum: '#8A5CC2',
   plumSoft: '#EBE0F6',
 
+  /** Knobs, paper and on-colour text: white in both schemes. */
   white: '#FFFFFF',
   black: '#000000',
+  /** Barcodes and receipts are always dark-on-white paper. */
+  paper: '#FFFFFF',
   scrim: 'rgba(43, 33, 24, 0.38)',
-} as const;
+};
 
-export type ColorName = keyof typeof colors;
+export type Palette = { [K in keyof typeof light]: string };
+
+/**
+ * Dark clay: warm charcoal instead of grey, so the terracotta and teal keep
+ * their warmth. Soft tints become deep tinted wells; "deep" accents become
+ * the lighter readable tone (they are used as text on soft grounds).
+ */
+const dark: Palette = {
+  bg: '#1B1613',
+  bgDeep: '#141010',
+  surface: 'rgba(48, 40, 35, 0.74)',
+  surfaceSolid: '#2A231F',
+  surfaceAlt: 'rgba(42, 35, 30, 0.72)',
+  sunken: 'rgba(14, 11, 9, 0.5)',
+  glassStrong: 'rgba(38, 32, 28, 0.94)',
+  glassEdge: 'rgba(255, 255, 255, 0.09)',
+
+  ink: '#F5EDE5',
+  inkSoft: '#D2C4B7',
+  muted: '#A29385',
+  faint: '#6F6359',
+  line: '#3B322B',
+
+  primary: '#EE7446',
+  primaryDeep: '#FF9F78',
+  primarySoft: '#46281C',
+  onPrimary: '#FFFFFF',
+
+  teal: '#36958A',
+  tealDeep: '#7AD3C7',
+  tealSoft: '#1B3835',
+
+  success: '#4FBA7E',
+  successSoft: '#1C3527',
+  danger: '#F0675D',
+  dangerSoft: '#46221F',
+  warning: '#E3A440',
+  warningSoft: '#41321A',
+  sky: '#6FA9EE',
+  skySoft: '#1D2E45',
+  plum: '#AC86E0',
+  plumSoft: '#322642',
+
+  white: '#FFFFFF',
+  black: '#000000',
+  paper: '#FFFFFF',
+  scrim: 'rgba(0, 0, 0, 0.6)',
+};
+
+export const LIGHT_PALETTE: Palette = light;
+export const DARK_PALETTE: Palette = dark;
+export const colors: Palette = isDark ? dark : light;
+
+export type ColorName = keyof Palette;
 
 /** "#RRGGBB" + alpha → "rgba(…)". */
 export function alpha(hex: string, a: number): string {

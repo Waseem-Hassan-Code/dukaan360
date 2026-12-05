@@ -17,6 +17,7 @@ import { reportHtml } from '@/lib/reportHtml';
 import { csvMoney, toCsv } from '@/lib/csv';
 import { shareTextFile, stampedName } from '@/lib/files';
 import { Guard } from '@/components/staff/Guard';
+import { t, tn } from '@/i18n';
 
 type Tab = 'summary' | 'products' | 'categories' | 'customers' | 'staff' | 'tax';
 type Sort = 'profit' | 'revenue' | 'qty';
@@ -52,9 +53,9 @@ function ReportsInner() {
     try {
       const html = reportHtml(r, { title: 'Business report', period: period.label, biz: business, money, taxLabel: settings.taxLabel || 'Tax', locale });
       const { uri } = await Print.printToFileAsync({ html });
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Business report' });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: t('Business report') });
     } catch {
-      toast.show('Could not create the PDF', 'danger');
+      toast.show(t('Could not create the PDF'), 'danger');
     } finally {
       setBusy(null);
     }
@@ -79,7 +80,7 @@ function ReportsInner() {
       );
       await shareTextFile(stampedName('profit-by-product', 'csv'), csv, 'text/csv', 'public.comma-separated-values-text');
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not export', 'danger');
+      toast.show(e instanceof Error ? t(e.message) : t('Could not export'), 'danger');
     } finally {
       setBusy(null);
     }
@@ -90,22 +91,22 @@ function ReportsInner() {
   return (
     <ScrollScreen tabBar={false}>
       <Header
-        title="Reports"
+        title={t('Reports')}
         subtitle={period.label}
         back
-        right={<IconButton icon="file-pdf-box" accessibilityLabel="Share report as PDF" onPress={sharePdf} disabled={!r || busy != null} />}
+        right={<IconButton icon="file-pdf-box" accessibilityLabel={t('Share report as PDF')} onPress={sharePdf} disabled={!r || busy != null} />}
       />
       <PeriodPicker state={state} bleed />
 
       {r ? (
         <Animated.View entering={enterItem(0)} style={styles.kpis}>
-          <Kpi label="Net sales" value={compact(r.netSales)} sub={`${r.bills} bills · avg ${compact(r.avgBill)}`} icon="cash-register" color={colors.primary} soft={colors.primarySoft} />
-          <Kpi label="Gross profit" value={compact(r.grossProfit)} sub={`${r.margin}% margin`} icon="trending-up" color={colors.success} soft={colors.successSoft} />
-          <Kpi label="Expenses" value={compact(r.expenses)} sub={`${r.expenseLines.reduce((a, e) => a + e.count, 0)} entries`} icon="wallet-outline" color={colors.warning} soft={colors.warningSoft} onPress={() => router.push('/expenses')} />
+          <Kpi label={t('Net sales')} value={compact(r.netSales)} sub={t('{bills} bills · avg {compact}', { bills: r.bills, compact: compact(r.avgBill) })} icon="cash-register" color={colors.primary} soft={colors.primarySoft} />
+          <Kpi label={t('Gross profit')} value={compact(r.grossProfit)} sub={t('{margin}% margin', { margin: r.margin })} icon="trending-up" color={colors.success} soft={colors.successSoft} />
+          <Kpi label={t('Expenses')} value={compact(r.expenses)} sub={tn('{count} entry', '{count} entries', r.expenseLines.reduce((a, e) => a + e.count, 0))} icon="wallet-outline" color={colors.warning} soft={colors.warningSoft} onPress={() => router.push('/expenses')} />
           <Kpi
-            label="Net profit"
+            label={t('Net profit')}
             value={compact(r.netProfit)}
-            sub={r.netProfit < 0 ? 'Loss' : 'After expenses'}
+            sub={r.netProfit < 0 ? t('Loss') : t('After expenses')}
             icon={r.netProfit < 0 ? 'trending-down' : 'scale-balance'}
             color={r.netProfit < 0 ? colors.danger : colors.teal}
             soft={r.netProfit < 0 ? colors.dangerSoft : colors.tealSoft}
@@ -115,7 +116,7 @@ function ReportsInner() {
 
       {empty ? (
         <Clay rounded="xl">
-          <EmptyState icon="chart-box-outline" title="Nothing in this period" message="Pick another period, or make a sale to see it here." />
+          <EmptyState icon="chart-box-outline" title={t('Nothing in this period')} message={t('Pick another period, or make a sale to see it here.')} />
         </Clay>
       ) : null}
 
@@ -130,52 +131,52 @@ function ReportsInner() {
       {r && !empty ? (
         <>
           <ChipRow style={{ marginHorizontal: -space.lg }}>
-            <Chip label="Summary" selected={tab === 'summary'} onPress={() => setTab('summary')} />
-            <Chip label="Products" selected={tab === 'products'} onPress={() => setTab('products')} />
-            <Chip label="Categories" selected={tab === 'categories'} onPress={() => setTab('categories')} />
-            <Chip label="Customers" selected={tab === 'customers'} onPress={() => setTab('customers')} />
-            {r.staff.length ? <Chip label="Staff" selected={tab === 'staff'} onPress={() => setTab('staff')} /> : null}
-            <Chip label={settings.taxLabel || 'Tax'} selected={tab === 'tax'} onPress={() => setTab('tax')} />
+            <Chip label={t('Summary')} selected={tab === 'summary'} onPress={() => setTab('summary')} />
+            <Chip label={t('Products')} selected={tab === 'products'} onPress={() => setTab('products')} />
+            <Chip label={t('Categories')} selected={tab === 'categories'} onPress={() => setTab('categories')} />
+            <Chip label={t('Customers')} selected={tab === 'customers'} onPress={() => setTab('customers')} />
+            {r.staff.length ? <Chip label={t('Staff')} selected={tab === 'staff'} onPress={() => setTab('staff')} /> : null}
+            <Chip label={t(settings.taxLabel || 'Tax')} selected={tab === 'tax'} onPress={() => setTab('tax')} />
           </ChipRow>
 
           {tab === 'summary' ? (
             <>
               <Clay rounded="xl" style={styles.card}>
-                <Text variant="subheading">Profit</Text>
-                <Line label="Sales (bills)" value={fmt(r.sales)} />
-                {r.returns ? <Line label={`Returns (${r.returnCount})`} value={`−${fmt(r.returns)}`} /> : null}
-                <Line label="Net sales" value={fmt(r.netSales)} strong />
-                <Line label={`${settings.taxLabel || 'Tax'} collected`} value={`−${fmt(r.tax)}`} />
-                <Line label="Cost of goods sold" value={`−${fmt(r.cost)}`} />
-                <Line label="Gross profit" value={fmt(r.grossProfit)} strong tone={r.grossProfit < 0 ? 'danger' : 'success'} />
-                <Line label="Expenses" value={`−${fmt(r.expenses)}`} />
+                <Text variant="subheading">{t('Profit')}</Text>
+                <Line label={t('Sales (bills)')} value={fmt(r.sales)} />
+                {r.returns ? <Line label={t('Returns ({returnCount})', { returnCount: r.returnCount })} value={`−${fmt(r.returns)}`} /> : null}
+                <Line label={t('Net sales')} value={fmt(r.netSales)} strong />
+                <Line label={t('{taxLabel} collected', { taxLabel: settings.taxLabel || t('Tax') })} value={`−${fmt(r.tax)}`} />
+                <Line label={t('Cost of goods sold')} value={`−${fmt(r.cost)}`} />
+                <Line label={t('Gross profit')} value={fmt(r.grossProfit)} strong tone={r.grossProfit < 0 ? 'danger' : 'success'} />
+                <Line label={t('Expenses')} value={`−${fmt(r.expenses)}`} />
                 <Divider />
-                <Line label="Net profit" value={fmt(r.netProfit)} strong big tone={r.netProfit < 0 ? 'danger' : 'success'} />
+                <Line label={t('Net profit')} value={fmt(r.netProfit)} strong big tone={r.netProfit < 0 ? 'danger' : 'success'} />
               </Clay>
 
               <Clay rounded="xl" style={styles.card}>
-                <Text variant="subheading">Money in and out</Text>
+                <Text variant="subheading">{t('Money in and out')}</Text>
                 {r.methods.length === 0 ? (
                   <Text variant="caption" tone="muted">
-                    No payments in this period.
+                    {t('No payments in this period.')}
                   </Text>
                 ) : (
                   <>
                     <Row>
                       <Text variant="caption" tone="muted" style={{ flex: 1 }}>
-                        Method
+                        {t('Method')}
                       </Text>
                       <Text variant="caption" tone="muted" style={styles.num}>
-                        In
+                        {t('In')}
                       </Text>
                       <Text variant="caption" tone="muted" style={styles.num}>
-                        Out
+                        {t('Out')}
                       </Text>
                     </Row>
                     {r.methods.map((m) => (
                       <Row key={m.method}>
                         <Text variant="body" style={{ flex: 1 }}>
-                          {PAYMENT_LABELS[m.method]}
+                          {t(PAYMENT_LABELS[m.method])}
                         </Text>
                         <Text variant="label" color={colors.success} style={styles.num}>
                           {compact(m.in)}
@@ -186,29 +187,29 @@ function ReportsInner() {
                       </Row>
                     ))}
                     <Divider />
-                    <Line label="Net money in" value={fmt(r.moneyIn - r.moneyOut)} strong tone={r.moneyIn - r.moneyOut < 0 ? 'danger' : undefined} />
+                    <Line label={t('Net money in')} value={fmt(r.moneyIn - r.moneyOut)} strong tone={r.moneyIn - r.moneyOut < 0 ? 'danger' : undefined} />
                   </>
                 )}
                 <Text variant="caption" tone="muted">
-                  Includes payments on accounts and to suppliers. Cash put into or taken from the drawer is not counted.
+                  {t('Includes payments on accounts and to suppliers. Cash put into or taken from the drawer is not counted.')}
                 </Text>
               </Clay>
 
               <Clay rounded="xl" style={styles.card}>
-                <Text variant="subheading">More</Text>
-                <Line label="Retail sales" value={fmt(r.retailSales)} />
-                <Line label="Wholesale sales" value={fmt(r.wholesaleSales)} />
-                <Line label="Discounts given" value={fmt(r.discounts)} />
-                <Line label="Sold on credit (unpaid)" value={fmt(r.soldOnCredit)} />
-                <Line label={`Purchases (${r.purchaseCount})`} value={fmt(r.purchases)} />
-                <Line label="Items sold" value={formatQty(r.items)} />
+                <Text variant="subheading">{t('More')}</Text>
+                <Line label={t('Retail sales')} value={fmt(r.retailSales)} />
+                <Line label={t('Wholesale sales')} value={fmt(r.wholesaleSales)} />
+                <Line label={t('Discounts given')} value={fmt(r.discounts)} />
+                <Line label={t('Sold on credit (unpaid)')} value={fmt(r.soldOnCredit)} />
+                <Line label={t('Purchases ({purchaseCount})', { purchaseCount: r.purchaseCount })} value={fmt(r.purchases)} />
+                <Line label={t('Items sold')} value={formatQty(r.items)} />
               </Clay>
 
               {r.expenseLines.length ? (
                 <Clay rounded="xl" style={styles.card}>
                   <Row style={{ justifyContent: 'space-between' }}>
-                    <Text variant="subheading">Expenses</Text>
-                    <ClayButton label="Open" variant="ghost" size="sm" onPress={() => router.push('/expenses')} />
+                    <Text variant="subheading">{t('Expenses')}</Text>
+                    <ClayButton label={t('Open')} variant="ghost" size="sm" onPress={() => router.push('/expenses')} />
                   </Row>
                   {r.expenseLines.map((e) => (
                     <Meter key={e.category} label={e.category} value={e.amount} max={r.expenseLines[0].amount} money={fmt(e.amount)} color={colors.warning} />
@@ -221,19 +222,19 @@ function ReportsInner() {
           {tab === 'products' ? (
             <Clay rounded="xl" style={styles.card}>
               <Row style={{ flexWrap: 'wrap' }} gap={6}>
-                <Chip label="By profit" selected={sort === 'profit'} onPress={() => setSort('profit')} />
-                <Chip label="By sales" selected={sort === 'revenue'} onPress={() => setSort('revenue')} />
-                <Chip label="By quantity" selected={sort === 'qty'} onPress={() => setSort('qty')} />
+                <Chip label={t('By profit')} selected={sort === 'profit'} onPress={() => setSort('profit')} />
+                <Chip label={t('By sales')} selected={sort === 'revenue'} onPress={() => setSort('revenue')} />
+                <Chip label={t('By quantity')} selected={sort === 'qty'} onPress={() => setSort('qty')} />
               </Row>
               {products.length === 0 ? (
                 <Text variant="caption" tone="muted">
-                  No products sold in this period.
+                  {t('No products sold in this period.')}
                 </Text>
               ) : (
                 products.slice(0, 100).map((p, i) => <ProductRow key={p.key} p={p} first={i === 0} fmt={compact} />)
               )}
               <Text variant="caption" tone="muted">
-                Sales and profit are before {settings.taxLabel || 'tax'}, after returns. Profit uses the cost at the time of each sale.
+                {t('Sales and profit are before {tax}, after returns. Profit uses the cost at the time of each sale.', { tax: settings.taxLabel ? t(settings.taxLabel) : t('tax') })}
               </Text>
             </Clay>
           ) : null}
@@ -244,14 +245,14 @@ function ReportsInner() {
                 <View key={String(c.categoryId)} style={{ gap: 2 }}>
                   <Meter label={c.name} value={c.revenue} max={r.categories[0]?.revenue ?? 1} money={compact(c.revenue)} color={colors.primary} />
                   <Text variant="caption" tone="muted">
-                    Profit {compact(c.profit)}
-                    {c.revenue > 0 ? ` · ${Math.round((c.profit / c.revenue) * 100)}% margin` : ''}
+                    {t('Profit {compact}', { compact: compact(c.profit) })}
+                    {c.revenue > 0 ? t(' · {pct}% margin', { pct: Math.round((c.profit / c.revenue) * 100) }) : ''}
                   </Text>
                 </View>
               ))}
               {r.categories.length === 0 ? (
                 <Text variant="caption" tone="muted">
-                  No sales in this period.
+                  {t('No sales in this period.')}
                 </Text>
               ) : null}
             </Clay>
@@ -262,7 +263,7 @@ function ReportsInner() {
               {r.customers.map((c) => (
                 <Meter
                   key={String(c.partyId)}
-                  label={`${c.name} · ${c.bills} bill${c.bills === 1 ? '' : 's'}`}
+                  label={tn('{name} · {count} bill', '{name} · {count} bills', c.bills, { name: c.name })}
                   value={c.total}
                   max={r.customers[0]?.total ?? 1}
                   money={compact(c.total)}
@@ -271,7 +272,7 @@ function ReportsInner() {
                 />
               ))}
               <Text variant="caption" tone="muted">
-                Bill totals before returns.
+                {t('Bill totals before returns.')}
               </Text>
             </Clay>
           ) : null}
@@ -280,16 +281,16 @@ function ReportsInner() {
             <Clay rounded="xl" style={styles.card}>
               {r.staff.map((x) => (
                 <View key={String(x.staffId)} style={{ gap: 2 }}>
-                  <Meter label={`${x.name} · ${x.bills} bill${x.bills === 1 ? '' : 's'}`} value={x.total} max={r.staff[0]?.total ?? 1} money={compact(x.total)} color={colors.plum} />
+                  <Meter label={tn('{name} · {count} bill', '{name} · {count} bills', x.bills, { name: x.name })} value={x.total} max={r.staff[0]?.total ?? 1} money={compact(x.total)} color={colors.plum} />
                   {x.returns ? (
                     <Text variant="caption" tone="muted">
-                      Returns taken: {compact(x.returns)}
+                      {t('Returns taken: {compact}', { compact: compact(x.returns) })}
                     </Text>
                   ) : null}
                 </View>
               ))}
               <Text variant="caption" tone="muted">
-                Bill totals by who was signed in when the sale was made.
+                {t('Bill totals by who was signed in when the sale was made.')}
               </Text>
             </Clay>
           ) : null}
@@ -298,38 +299,38 @@ function ReportsInner() {
             <Clay rounded="xl" style={styles.card}>
               <Row>
                 <Text variant="caption" tone="muted" style={{ flex: 1 }}>
-                  Rate
+                  {t('Rate')}
                 </Text>
                 <Text variant="caption" tone="muted" style={styles.num}>
-                  Taxable
+                  {t('Taxable')}
                 </Text>
                 <Text variant="caption" tone="muted" style={styles.num}>
-                  {settings.taxLabel || 'Tax'}
+                  {t(settings.taxLabel || 'Tax')}
                 </Text>
               </Row>
-              {r.taxes.map((t) => (
-                <Row key={t.rate}>
+              {r.taxes.map((tax) => (
+                <Row key={tax.rate}>
                   <Text variant="body" style={{ flex: 1 }}>
-                    {formatPercent(t.rate)}
+                    {formatPercent(tax.rate)}
                   </Text>
                   <Text variant="label" style={styles.num}>
-                    {compact(t.taxable)}
+                    {compact(tax.taxable)}
                   </Text>
                   <Text variant="label" style={styles.num}>
-                    {compact(t.tax)}
+                    {compact(tax.tax)}
                   </Text>
                 </Row>
               ))}
               <Divider />
-              <Line label={`${settings.taxLabel || 'Tax'} after returns`} value={fmt(r.tax)} strong />
+              <Line label={t('{taxLabel} after returns', { taxLabel: settings.taxLabel || t('Tax') })} value={fmt(r.tax)} strong />
             </Clay>
           ) : null}
 
           <Row>
-            <ClayButton label="Share PDF" icon="file-pdf-box" variant="neutral" onPress={sharePdf} loading={busy === 'pdf'} style={{ flex: 1 }} full />
-            <ClayButton label="Products CSV" icon="file-delimited-outline" variant="neutral" onPress={shareProductsCsv} loading={busy === 'csv'} style={{ flex: 1 }} full />
+            <ClayButton label={t('Share PDF')} icon="file-pdf-box" variant="neutral" onPress={sharePdf} loading={busy === 'pdf'} style={{ flex: 1 }} full />
+            <ClayButton label={t('Products CSV')} icon="file-delimited-outline" variant="neutral" onPress={shareProductsCsv} loading={busy === 'csv'} style={{ flex: 1 }} full />
           </Row>
-          <ClayButton label="All exports and backup" icon="database-export-outline" variant="ghost" onPress={() => router.push('/export')} />
+          <ClayButton label={t('All exports and backup')} icon="database-export-outline" variant="ghost" onPress={() => router.push('/export')} />
         </>
       ) : null}
     </ScrollScreen>
@@ -422,7 +423,7 @@ function ProductRow({ p, first, fmt }: { p: ProfitLine; first: boolean; fmt: (v:
         style={{ paddingVertical: 4 }}
         disabled={p.productId == null}
         onPress={() => router.push({ pathname: '/product/[id]', params: { id: String(p.productId) } })}
-        accessibilityLabel={`${p.name}, profit ${fmt(p.profit)}`}
+        accessibilityLabel={t('{name}, profit {fmt}', { name: p.name, fmt: fmt(p.profit) })}
       >
         <Row>
           <View style={{ flex: 1, gap: 2 }}>
@@ -430,7 +431,7 @@ function ProductRow({ p, first, fmt }: { p: ProfitLine; first: boolean; fmt: (v:
               {p.name}
             </Text>
             <Text variant="caption" tone="muted" numberOfLines={1}>
-              {formatQty(p.qty)} {p.unit} · sales {fmt(p.revenue)}
+              {t('{qty} {unit} · sales {fmt}', { qty: formatQty(p.qty), unit: p.unit, fmt: fmt(p.revenue) })}
             </Text>
           </View>
           <View style={{ alignItems: 'flex-end' }}>
@@ -439,7 +440,7 @@ function ProductRow({ p, first, fmt }: { p: ProfitLine; first: boolean; fmt: (v:
             </Text>
             {margin != null ? (
               <Text variant="caption" tone={margin < 5 ? 'warning' : 'muted'}>
-                {margin}% margin
+                {t('{margin}% margin', { margin })}
               </Text>
             ) : null}
           </View>
@@ -461,7 +462,7 @@ const styles = StyleSheet.create({
 
 export default function Reports() {
   return (
-    <Guard perm="reports" title="Reports">
+    <Guard perm="reports" title={t('Reports')}>
       <ReportsInner />
     </Guard>
   );

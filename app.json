@@ -6,7 +6,7 @@
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "dukaan360",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#F3EEE8",
     "ios": {
       "supportsTablet": true,
@@ -18,12 +18,8 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#F3EEE8"
       },
-      "permissions": [
-        "android.permission.CAMERA"
-      ],
-      "blockedPermissions": [
-        "android.permission.RECORD_AUDIO"
-      ]
+      "permissions": ["android.permission.CAMERA"],
+      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
     },
     "plugins": [
       "expo-router",
@@ -42,13 +38,13 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 180,
           "resizeMode": "contain",
-          "backgroundColor": "#F3EEE8"
+          "backgroundColor": "#F3EEE8",
+          "dark": {
+            "image": "./assets/images/splash-icon.png",
+            "backgroundColor": "#1B1613"
+          }
         }
-      ],
-      "expo-sqlite",
-      "expo-audio",
-      "expo-sharing",
-      "expo-status-bar"
+      ]
     ]
   }
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { alpha, colors, enterItem, radius, shadows, space } from '@/theme';
+import { alpha, colors, enterItem, radius, shadows, space, hl, sh } from '@/theme';
 import { Badge, ClayButton, EmptyState, Field, Icon, PressableScale, Row, Segmented, Sheet, Text } from '@/components/ui';
 import { useDb, useQuery } from '@/db/hooks';
 import { createParty, listParties, type PartyFilter } from '@/db/parties';
@@ -9,6 +9,7 @@ import type { Party, PartyKind } from '@/db/types';
 import { balanceSide } from '@/lib/credit';
 import { formatMoney, type Money, type MoneyFormat } from '@/lib/money';
 import { formatDate } from '@/lib/dates';
+import { t } from '@/i18n';
 
 const AVATAR_COLORS = [colors.primary, colors.teal, colors.sky, colors.plum, colors.warning, colors.success];
 
@@ -31,7 +32,7 @@ export function PartyAvatar({ name, id, size = 44 }: { name: string; id: number;
         backgroundColor: alpha(c, 0.16),
         alignItems: 'center',
         justifyContent: 'center',
-        boxShadow: 'inset 0px 0px 0px 1px rgba(255,255,255,0.6), inset -2px -3px 6px rgba(120,92,70,0.08)',
+        boxShadow: `inset 0px 0px 0px 1px ${hl(0.6)}, inset -2px -3px 6px ${sh(0.08)}`,
       }}
     >
       <Text variant="bodyStrong" color={c}>
@@ -42,9 +43,9 @@ export function PartyAvatar({ name, id, size = 44 }: { name: string; id: number;
 }
 
 export const BALANCE_COPY = {
-  receive: { label: 'To receive', color: colors.success },
-  pay: { label: 'To pay', color: colors.danger },
-  settled: { label: 'Settled', color: colors.muted },
+  receive: { label: t('To receive'), color: colors.success },
+  pay: { label: t('To pay'), color: colors.danger },
+  settled: { label: t('Settled'), color: colors.muted },
 } as const;
 
 /** Signed balance shown the way people read it: amount + "to receive"/"to pay". */
@@ -84,11 +85,11 @@ export function PartyRow({ party, money, index, onPress }: { party: Party; money
               <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
                 {party.name}
               </Text>
-              {party.kind === 'both' ? <Badge label="Both" tone="plum" /> : null}
+              {party.kind === 'both' ? <Badge label={t('Both')} tone="plum" /> : null}
               {party.priceTier === 'wholesale' && party.kind !== 'supplier' ? <Icon name="truck-outline" size={14} color={colors.teal} /> : null}
             </Row>
             <Text variant="caption" tone="muted" numberOfLines={1}>
-              {[party.phone, party.lastActivity ? `Last: ${formatDate(party.lastActivity)}` : 'No activity yet'].filter(Boolean).join(' · ')}
+              {[party.phone, party.lastActivity ? t('Last: {date}', { date: formatDate(party.lastActivity) }) : t('No activity yet')].filter(Boolean).join(' · ')}
             </Text>
           </View>
           <BalanceText balance={party.balance} money={money} />
@@ -132,7 +133,7 @@ export function PartyPicker({
   const list = useMemo(() => data ?? [], [data]);
 
   const add = async () => {
-    if (!name.trim()) return setError('Enter a name');
+    if (!name.trim()) return setError(t('Enter a name'));
     const partyKind: PartyKind = kind;
     const id = await createParty(db, {
       name,
@@ -171,19 +172,19 @@ export function PartyPicker({
         setAdding(false);
         onClose();
       }}
-      title={title ?? (kind === 'customer' ? 'Choose customer' : 'Choose supplier')}
-      subtitle={kind === 'customer' ? 'Their bill goes on their account' : 'The bill goes on their account'}
+      title={title ?? (kind === 'customer' ? t('Choose customer') : t('Choose supplier'))}
+      subtitle={kind === 'customer' ? t('Their bill goes on their account') : t('The bill goes on their account')}
       footer={
         adding ? (
           <Row>
-            <ClayButton label="Cancel" variant="neutral" onPress={() => setAdding(false)} />
-            <ClayButton label="Add and use" icon="check" onPress={add} style={{ flex: 1 }} full />
+            <ClayButton label={t('Cancel')} variant="neutral" onPress={() => setAdding(false)} />
+            <ClayButton label={t('Add and use')} icon="check" onPress={add} style={{ flex: 1 }} full />
           </Row>
         ) : (
           <Row>
             {allowWalkIn ? (
               <ClayButton
-                label="Walk-in"
+                label={t('Walk-in')}
                 variant="neutral"
                 icon="walk"
                 onPress={() => {
@@ -192,7 +193,7 @@ export function PartyPicker({
               />
             ) : null}
             <ClayButton
-              label={`New ${kind}`}
+              label={(kind === 'customer' ? t('New customer') : t('New supplier'))}
               icon="account-plus-outline"
               onPress={() => {
                 setName(search);
@@ -208,17 +209,17 @@ export function PartyPicker({
     >
       {adding ? (
         <View style={{ gap: space.md }}>
-          <Field label="Name" value={name} onChangeText={(t) => { setName(t); setError(null); }} autoFocus error={error} icon="account-outline" />
-          <Field label="Phone (optional)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" icon="phone-outline" />
+          <Field label={t('Name')} value={name} onChangeText={(text) => { setName(text); setError(null); }} autoFocus error={error} icon="account-outline" />
+          <Field label={t('Phone (optional)')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" icon="phone-outline" />
           {kind === 'customer' ? (
             <View style={{ gap: space.sm }}>
               <Text variant="label" tone="soft">
-                Prices for this customer
+                {t('Prices for this customer')}
               </Text>
               <Segmented
                 options={[
-                  { value: 'retail', label: 'Retail', icon: 'storefront-outline' },
-                  { value: 'wholesale', label: 'Wholesale', icon: 'truck-outline' },
+                  { value: 'retail', label: t('Retail'), icon: 'storefront-outline' },
+                  { value: 'wholesale', label: t('Wholesale'), icon: 'truck-outline' },
                 ]}
                 value={tier}
                 onChange={setTier}
@@ -229,12 +230,12 @@ export function PartyPicker({
         </View>
       ) : (
         <>
-          <Field value={search} onChangeText={setSearch} placeholder="Search name or phone" icon="magnify" autoCorrect={false} />
+          <Field value={search} onChangeText={setSearch} placeholder={t('Search name or phone')} icon="magnify" autoCorrect={false} />
           {list.length === 0 ? (
             <EmptyState
               icon="account-search-outline"
-              title={search ? 'No match' : kind === 'customer' ? 'No customers yet' : 'No suppliers yet'}
-              message={`Add a new ${kind} below.`}
+              title={search ? t('No match') : kind === 'customer' ? t('No customers yet') : t('No suppliers yet')}
+              message={(kind === 'customer' ? t('Add a new customer below.') : t('Add a new supplier below.'))}
             />
           ) : (
             list.map((p, i) => <PartyRow key={p.id} party={p} money={money} index={i} onPress={() => onPick(p)} />)

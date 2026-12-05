@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, {
+  FadeInLeft,
   FadeInRight,
   FadeOutLeft,
+  FadeOutRight,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
@@ -15,7 +17,7 @@ import Animated, {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, coloredShadow, DURATION, EASING, enterUp, popIn, radius, shadows, space, SPRING } from '@/theme';
-import { Backdrop, Chip, Clay, ClayButton, ClaySwitch, Field, Icon, ListRow, Row, Segmented, Text, type IconName } from '@/components/ui';
+import { Backdrop, Chip, Clay, ClayButton, ClaySwitch, Field, Icon, ListRow, PressableScale, Row, Segmented, Text, useDialog, type IconName } from '@/components/ui';
 import { useSettings } from '@/state/settings';
 import { BusinessTypePicker } from '@/components/BusinessTypePicker';
 import type { BusinessType } from '@/lib/business';
@@ -23,9 +25,13 @@ import { useDb } from '@/db/hooks';
 import { seedSampleData } from '@/db/seed';
 import { currencyInfo } from '@/lib/currencies';
 import { parseQty } from '@/lib/money';
-import { successFeedback } from '@/state/feedback';
+import { successFeedback, tapFeedback } from '@/state/feedback';
+import { LANGUAGES, LAYOUT_RTL, applyDirection, getLanguage, t, tn, type Language, tk } from '@/i18n';
+import { writePrefs } from '@/state/prefs';
+import { restartApp } from '@/lib/restart';
 
-const TAX_LABELS = ['Tax', 'VAT', 'GST', 'Sales tax'];
+/** Stored in English (receipts translate them at print time). */
+const TAX_LABELS = [tk('Tax'), tk('VAT'), tk('GST'), tk('Sales tax')];
 
 function FloatingBlob({ icon, color, size, delay, style }: { icon: IconName; color: string; size: number; delay: number; style: object }) {
   const reduced = useReducedMotion();
@@ -90,6 +96,51 @@ function Dot({ active }: { active: boolean }) {
   );
 }
 
+/** Steps slide in from the reading direction's end. */
+const STEP_IN = LAYOUT_RTL ? FadeInLeft : FadeInRight;
+const STEP_OUT = LAYOUT_RTL ? FadeOutRight : FadeOutLeft;
+
+/** English | اردو right on the welcome step; Urdu restarts the app right-to-left. */
+function LanguageToggle() {
+  const current = getLanguage();
+  const dialog = useDialog();
+  async function choose(code: Language) {
+    if (code === current) return;
+    tapFeedback();
+    writePrefs({ language: code });
+    applyDirection(code === 'ur');
+    if (!(await restartApp('language chosen'))) {
+      await dialog.notify({
+        title: t('Close and reopen the app'),
+        message: t('Your choice is saved. Swipe Dukaan360 away from recent apps and open it again to see it.'),
+        icon: 'restart',
+      });
+    }
+  }
+  return (
+    <View style={styles.langToggle} accessibilityRole="radiogroup" accessibilityLabel="Language">
+      {LANGUAGES.map((l) => {
+        const on = l.code === current;
+        return (
+          <PressableScale
+            key={l.code}
+            onPress={() => void choose(l.code)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: on }}
+            accessibilityLabel={l.code === 'en' ? 'English' : 'Urdu'}
+          >
+            <View style={[styles.langOpt, on ? styles.langOn : null]}>
+              <Text variant="label" color={on ? colors.white : colors.inkSoft}>
+                {l.native}
+              </Text>
+            </View>
+          </PressableScale>
+        );
+      })}
+    </View>
+  );
+}
+
 export default function Onboarding() {
   const { settings, update } = useSettings();
   const db = useDb();
@@ -117,11 +168,11 @@ export default function Onboarding() {
   const next = () => {
     setError(null);
     if (step === 1) {
-      if (!name.trim()) return setError('Enter your shop or business name');
+      if (!name.trim()) return setError(t('Enter your shop or business name'));
       update({ businessName: name.trim(), phone: phone.trim() });
     }
     if (step === 2) {
-      if (!bizType) return setError('Choose what kind of business you run');
+      if (!bizType) return setError(t('Choose what kind of business you run'));
       update({ businessType: bizType, brands: brands.trim() });
     }
     setStep((s) => s + 1);
@@ -131,7 +182,7 @@ export default function Onboarding() {
     let taxRate = 0;
     if (taxOn) {
       const r = parseQty(rate);
-      if (r == null || r < 0 || r > 100) return setError('Enter a tax rate between 0 and 100');
+      if (r == null || r < 0 || r > 100) return setError(t('Enter a tax rate between 0 and 100'));
       taxRate = Math.round(r * 100);
     }
     setBusy(true);
@@ -140,7 +191,7 @@ export default function Onboarding() {
       update({ taxEnabled: taxOn && taxRate > 0, taxLabel, taxRate, taxMode: mode, onboarded: true });
       successFeedback();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong');
+      setError(e instanceof Error ? t(e.message) : t('Something went wrong'));
       setBusy(false);
     }
   };
@@ -155,12 +206,14 @@ export default function Onboarding() {
         <Row style={{ justifyContent: 'space-between' }}>
           <Dots step={step} count={4} />
           {step > 0 ? (
-            <ClayButton label="Back" variant="ghost" size="sm" icon="chevron-left" onPress={() => setStep((s) => s - 1)} />
-          ) : null}
+            <ClayButton label={t('Back')} variant="ghost" size="sm" icon="chevron-left" onPress={() => setStep((s) => s - 1)} />
+          ) : (
+            <LanguageToggle />
+          )}
         </Row>
 
         {step === 0 ? (
-          <Animated.View key="s0" entering={FadeInRight.duration(DURATION.medium3)} exiting={FadeOutLeft.duration(DURATION.short4)} style={styles.step}>
+          <Animated.View key="s0" entering={STEP_IN.duration(DURATION.medium3)} exiting={STEP_OUT.duration(DURATION.short4)} style={styles.step}>
             <View style={styles.hero}>
               <FloatingBlob icon="barcode-scan" color={colors.primary} size={96} delay={0} style={{ top: 30, left: '18%' }} />
               <FloatingBlob icon="truck-outline" color={colors.teal} size={70} delay={400} style={{ top: 10, right: '14%' }} />
@@ -168,18 +221,17 @@ export default function Onboarding() {
               <FloatingBlob icon="package-variant" color={colors.warning} size={54} delay={1200} style={{ bottom: 30, left: '10%' }} />
             </View>
             <Animated.View entering={enterUp(150)} style={{ gap: space.sm }}>
-              <Text variant="display">Dukaan360</Text>
+              <Text variant="display">{t('Dukaan360')}</Text>
               <Text variant="body" tone="soft">
-                Point of sale, stock and wholesale for your shop. Scan, sell and print receipts. Everything stays on this
-                phone and works offline.
+                {t('Point of sale, stock and wholesale for your shop. Scan, sell and print receipts. Everything stays on this phone and works offline.')}
               </Text>
             </Animated.View>
             <Animated.View entering={enterUp(260)} style={{ gap: space.sm }}>
               {(
                 [
-                  ['barcode-scan', 'Scan barcodes with the camera or a Bluetooth scanner'],
-                  ['truck-outline', 'Retail and wholesale prices with bulk tiers'],
-                  ['chart-box-outline', 'Live stock and daily sales at a glance'],
+                  ['barcode-scan', t('Scan barcodes with the camera or a Bluetooth scanner')],
+                  ['truck-outline', t('Retail and wholesale prices with bulk tiers')],
+                  ['chart-box-outline', t('Live stock and daily sales at a glance')],
                 ] as Array<[IconName, string]>
               ).map(([icon, text]) => (
                 <Row key={text}>
@@ -190,45 +242,45 @@ export default function Onboarding() {
                 </Row>
               ))}
             </Animated.View>
-            <ClayButton label="Set up my shop" size="lg" iconRight="arrow-right" onPress={next} full />
+            <ClayButton label={t('Set up my shop')} size="lg" iconRight="arrow-right" onPress={next} full />
           </Animated.View>
         ) : null}
 
         {step === 1 ? (
-          <Animated.View key="s1" entering={FadeInRight.duration(DURATION.medium3)} exiting={FadeOutLeft.duration(DURATION.short4)} style={styles.step}>
+          <Animated.View key="s1" entering={STEP_IN.duration(DURATION.medium3)} exiting={STEP_OUT.duration(DURATION.short4)} style={styles.step}>
             <View style={{ gap: 4 }}>
-              <Text variant="title">Your shop</Text>
+              <Text variant="title">{t('Your shop')}</Text>
               <Text variant="body" tone="muted">
-                This appears on receipts. You can change it later.
+                {t('This appears on receipts. You can change it later.')}
               </Text>
             </View>
-            <Field label="Shop or business name" value={name} onChangeText={setName} placeholder="e.g. Green Valley Mart" icon="store-outline" autoFocus error={error} />
-            <Field label="Phone (optional)" value={phone} onChangeText={setPhone} keyboardType="phone-pad" icon="phone-outline" />
+            <Field label={t('Shop or business name')} value={name} onChangeText={setName} placeholder={t('e.g. Green Valley Mart')} icon="store-outline" autoFocus error={error} />
+            <Field label={t('Phone (optional)')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" icon="phone-outline" />
             <Clay>
               <ListRow
                 icon="cash-multiple"
                 title={`${cur.code} · ${cur.name}`}
-                subtitle={`${settings.decimals} decimal place${settings.decimals === 1 ? '' : 's'}. Tap to change.`}
+                subtitle={tn('{count} decimal place. Tap to change.', '{count} decimal places. Tap to change.', settings.decimals)}
                 onPress={() => router.push('/currency')}
               />
             </Clay>
-            <ClayButton label="Continue" size="lg" iconRight="arrow-right" onPress={next} full />
+            <ClayButton label={t('Continue')} size="lg" iconRight="arrow-right" onPress={next} full />
           </Animated.View>
         ) : null}
 
         {step === 2 ? (
-          <Animated.View key="s2b" entering={FadeInRight.duration(DURATION.medium3)} exiting={FadeOutLeft.duration(DURATION.short4)} style={styles.step}>
+          <Animated.View key="s2b" entering={STEP_IN.duration(DURATION.medium3)} exiting={STEP_OUT.duration(DURATION.short4)} style={styles.step}>
             <View style={{ gap: 4 }}>
-              <Text variant="title">Your business</Text>
+              <Text variant="title">{t('Your business')}</Text>
               <Text variant="body" tone="muted">
-                This sets sensible defaults. Every business can still sell retail or wholesale, and buy or sell on credit.
+                {t('This sets sensible defaults. Every business can still sell retail or wholesale, and buy or sell on credit.')}
               </Text>
             </View>
             <BusinessTypePicker
               value={bizType}
               brands={brands}
-              onChange={(t) => {
-                setBizType(t);
+              onChange={(text) => {
+                setBizType(text);
                 setError(null);
               }}
               onBrandsChange={setBrands}
@@ -238,37 +290,37 @@ export default function Onboarding() {
                 {error}
               </Text>
             ) : null}
-            <ClayButton label="Continue" size="lg" iconRight="arrow-right" onPress={next} full />
+            <ClayButton label={t('Continue')} size="lg" iconRight="arrow-right" onPress={next} full />
           </Animated.View>
         ) : null}
 
         {step === 3 ? (
-          <Animated.View key="s2" entering={FadeInRight.duration(DURATION.medium3)} exiting={FadeOutLeft.duration(DURATION.short4)} style={styles.step}>
+          <Animated.View key="s2" entering={STEP_IN.duration(DURATION.medium3)} exiting={STEP_OUT.duration(DURATION.short4)} style={styles.step}>
             <View style={{ gap: 4 }}>
-              <Text variant="title">Tax</Text>
+              <Text variant="title">{t('Tax')}</Text>
               <Text variant="body" tone="muted">
-                Set your default sales tax. Individual products can use a different rate.
+                {t('Set your default sales tax. Individual products can use a different rate.')}
               </Text>
             </View>
             <Clay style={{ gap: space.md }}>
               <Row>
                 <Text variant="bodyStrong" style={{ flex: 1 }}>
-                  I charge tax on sales
+                  {t('I charge tax on sales')}
                 </Text>
-                <ClaySwitch value={taxOn} onChange={setTaxOn} accessibilityLabel="Charge tax" />
+                <ClaySwitch value={taxOn} onChange={setTaxOn} accessibilityLabel={t('Charge tax')} />
               </Row>
               {taxOn ? (
                 <Animated.View entering={enterUp()} style={{ gap: space.md }}>
                   <Row style={{ flexWrap: 'wrap' }}>
                     {TAX_LABELS.map((l) => (
-                      <Chip key={l} label={l} selected={taxLabel === l} onPress={() => setTaxLabel(l)} />
+                      <Chip key={l} label={t(l)} selected={taxLabel === l} onPress={() => setTaxLabel(l)} />
                     ))}
                   </Row>
-                  <Field label="Rate" value={rate} onChangeText={setRate} keyboardType="decimal-pad" suffix="%" placeholder="e.g. 17" />
+                  <Field label={t('Rate')} value={rate} onChangeText={setRate} keyboardType="decimal-pad" suffix="%" placeholder={t('e.g. 17')} />
                   <Segmented
                     options={[
-                      { value: 'exclusive', label: 'Added at checkout' },
-                      { value: 'inclusive', label: 'Included in prices' },
+                      { value: 'exclusive', label: t('Added at checkout') },
+                      { value: 'inclusive', label: t('Included in prices') },
                     ]}
                     value={mode}
                     onChange={setMode}
@@ -279,12 +331,12 @@ export default function Onboarding() {
             <Clay>
               <Row>
                 <View style={{ flex: 1 }}>
-                  <Text variant="bodyStrong">Add demo products</Text>
+                  <Text variant="bodyStrong">{t('Add demo products')}</Text>
                   <Text variant="caption" tone="muted">
-                    19 sample items with barcodes so you can try selling right away.
+                    {t('19 sample items with barcodes so you can try selling right away.')}
                   </Text>
                 </View>
-                <ClaySwitch value={demo} onChange={setDemo} accessibilityLabel="Add demo products" />
+                <ClaySwitch value={demo} onChange={setDemo} accessibilityLabel={t('Add demo products')} />
               </Row>
             </Clay>
             {error ? (
@@ -292,7 +344,7 @@ export default function Onboarding() {
                 {error}
               </Text>
             ) : null}
-            <ClayButton label="Start selling" size="lg" icon="check" onPress={finish} loading={busy} full />
+            <ClayButton label={t('Start selling')} size="lg" icon="check" onPress={finish} loading={busy} full />
           </Animated.View>
         ) : null}
       </ScrollView>
@@ -301,6 +353,9 @@ export default function Onboarding() {
 }
 
 const styles = StyleSheet.create({
+  langToggle: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.pill, backgroundColor: colors.sunken, boxShadow: shadows.inset },
+  langOpt: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.pill },
+  langOn: { backgroundColor: colors.primary, boxShadow: shadows.soft },
   scroll: { paddingHorizontal: space.xl, gap: space.xl, maxWidth: 620, width: '100%', alignSelf: 'center' },
   step: { gap: space.xl },
   hero: {

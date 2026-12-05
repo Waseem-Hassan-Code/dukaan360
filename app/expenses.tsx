@@ -13,6 +13,7 @@ import { useSettings } from '@/state/settings';
 import { formatDate } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { Guard } from '@/components/staff/Guard';
+import { t } from '@/i18n';
 
 /** Running costs: rent, bills, salaries, tea. They reduce net profit in Reports. */
 function ExpensesInner() {
@@ -39,7 +40,7 @@ function ExpensesInner() {
   const header = (
     <View style={{ gap: space.md }}>
       <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
-        <Header title="Expenses" subtitle={period.label} back />
+        <Header title={t('Expenses')} subtitle={period.label} back />
       </View>
       <PeriodPicker state={state} />
       <View style={{ paddingHorizontal: space.lg }}>
@@ -48,7 +49,7 @@ function ExpensesInner() {
             <IconBlob name="wallet-outline" color={colors.warning} soft={colors.warningSoft} size={44} />
             <View style={{ flex: 1 }}>
               <Text variant="caption" tone="muted">
-                Spent in this period
+                {t('Spent in this period')}
               </Text>
               <Text variant="title">{formatMoney(data?.total ?? 0, money)}</Text>
             </View>
@@ -60,7 +61,7 @@ function ExpensesInner() {
                 key={c.category}
                 pressedScale={0.98}
                 onPress={() => setCategory(active ? null : c.category)}
-                accessibilityLabel={`${c.category}, ${formatMoney(c.amount, money)}${active ? ', filtered' : ''}`}
+                accessibilityLabel={`${c.category}, ${formatMoney(c.amount, money)}${active ? t(', filtered') : ''}`}
               >
                 <View style={{ gap: 4, opacity: category && !active ? 0.45 : 1 }}>
                   <Row>
@@ -78,7 +79,7 @@ function ExpensesInner() {
           })}
           {category ? (
             <Text variant="caption" tone="muted">
-              Showing {category} only. Tap it again to show all.
+              {t('Showing {category} only. Tap it again to show all.', { category })}
             </Text>
           ) : null}
         </Clay>
@@ -118,12 +119,12 @@ function ExpensesInner() {
         }}
         ListEmptyComponent={
           data ? (
-            <EmptyState icon="wallet-outline" title="No expenses here" message="Add rent, bills, salaries and other costs to see your real profit." />
+            <EmptyState icon="wallet-outline" title={t('No expenses here')} message={t('Add rent, bills, salaries and other costs to see your real profit.')} />
           ) : null
         }
       />
       <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
-        <ClayButton label="Add expense" icon="plus" size="lg" onPress={() => setAdding(true)} full />
+        <ClayButton label={t('Add expense')} icon="plus" size="lg" onPress={() => setAdding(true)} full />
       </View>
       <ExpenseSheet
         visible={adding || editing != null}
@@ -157,7 +158,7 @@ const styles = StyleSheet.create({
 
 export default function Expenses() {
   return (
-    <Guard perm="expenses" title="Expenses">
+    <Guard perm="expenses" title={t('Expenses')}>
       <ExpensesInner />
     </Guard>
   );

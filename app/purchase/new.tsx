@@ -36,6 +36,7 @@ import { formatMoney, formatQty, moneyToInput, multiply, parseMoney, parseQty } 
 import { newLineKey } from '@/lib/cart';
 import { parseExpiryInput } from '@/lib/expiry';
 import { Guard } from '@/components/staff/Guard';
+import { t } from '@/i18n';
 
 type Draft = {
   key: string;
@@ -139,7 +140,7 @@ function NewPurchaseInner() {
         addProduct(hit.product, hit.pack);
       } else {
         warningFeedback();
-        toast.show(`No product with code ${code}. Add it in Stock first.`, 'warning');
+        toast.show(t('No product with code {code}. Add it in Stock first.', { code }), 'warning');
       }
     },
     [db, addProduct, toast],
@@ -182,18 +183,18 @@ function NewPurchaseInner() {
     }
     if (totals.lines.length === 0) {
       errorFeedback();
-      setError('Add at least one item with a quantity');
+      setError(t('Add at least one item with a quantity'));
       return;
     }
     const badDate = lines.find((l) => l.expiryText.trim() && !parseExpiryInput(l.expiryText));
     if (badDate) {
       errorFeedback();
-      setError(`Check the expiry date of ${badDate.name} (e.g. 31/03/2027 or 03/2027)`);
+      setError(t('Check the expiry date of {name} (e.g. 31/03/2027 or 03/2027)', { name: badDate.name }));
       return;
     }
     if (paid.trim() && parseMoney(paid) == null) {
       errorFeedback();
-      setError('Enter a valid amount paid');
+      setError(t('Enter a valid amount paid'));
       return;
     }
     setSaving(true);
@@ -213,7 +214,7 @@ function NewPurchaseInner() {
       router.replace({ pathname: '/purchase/[id]', params: { id: String(id), fresh: '1' } });
     } catch (e) {
       errorFeedback();
-      setError(e instanceof Error ? e.message : 'Could not save');
+      setError(e instanceof Error ? t(e.message) : t('Could not save'));
       setSaving(false);
     }
   };
@@ -226,10 +227,10 @@ function NewPurchaseInner() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Header title="New purchase" subtitle="Stock received from a supplier" back />
+        <Header title={t('New purchase')} subtitle={t('Stock received from a supplier')} back />
 
         <Animated.View entering={enterItem(0)}>
-          <PressableScale onPress={() => setPicking(true)} pressedScale={0.98} haptic accessibilityLabel="Choose supplier">
+          <PressableScale onPress={() => setPicking(true)} pressedScale={0.98} haptic accessibilityLabel={t('Choose supplier')}>
             <Clay rounded="xl">
               {party ? (
                 <Row gap={space.md}>
@@ -237,7 +238,7 @@ function NewPurchaseInner() {
                   <View style={{ flex: 1 }}>
                     <Text variant="bodyStrong">{party.name}</Text>
                     <Text variant="caption" tone="muted">
-                      Supplier · tap to change
+                      {t('Supplier · tap to change')}
                     </Text>
                   </View>
                   <BalanceText balance={party.balance} money={money} />
@@ -246,7 +247,7 @@ function NewPurchaseInner() {
                 <Row gap={space.md}>
                   <Icon name="truck-delivery-outline" size={28} color={colors.teal} />
                   <Text variant="bodyStrong" tone="muted" style={{ flex: 1 }}>
-                    Choose supplier
+                    {t('Choose supplier')}
                   </Text>
                   <Icon name="chevron-right" color={colors.faint} />
                 </Row>
@@ -259,7 +260,7 @@ function NewPurchaseInner() {
           <Field
             value={search}
             onChangeText={setSearch}
-            placeholder="Search product or scan barcode"
+            placeholder={t('Search product or scan barcode')}
             icon="magnify"
             autoCorrect={false}
             returnKeyType="search"
@@ -272,7 +273,7 @@ function NewPurchaseInner() {
                 icon="barcode-scan"
                 size={36}
                 tint={colors.teal}
-                accessibilityLabel="Scan barcode"
+                accessibilityLabel={t('Scan barcode')}
                 onPress={() => router.push({ pathname: '/scanner', params: { mode: 'pick', target: 'purchase' } })}
               />
             }
@@ -280,7 +281,7 @@ function NewPurchaseInner() {
           {results && results.length > 0 ? (
             <Clay rounded="lg" padded={false} style={{ overflow: 'hidden' }}>
               {results.map((p, i) => (
-                <PressableScale key={p.id} onPress={() => addProduct(p)} pressedScale={0.98} accessibilityLabel={`Add ${p.name}`}>
+                <PressableScale key={p.id} onPress={() => addProduct(p)} pressedScale={0.98} accessibilityLabel={t('Add {name}', { name: p.name })}>
                   {i > 0 ? <Divider style={{ marginVertical: 0 }} /> : null}
                   <Row style={styles.result}>
                     <Icon name="plus-circle-outline" color={colors.teal} />
@@ -288,7 +289,7 @@ function NewPurchaseInner() {
                       {p.name}
                     </Text>
                     <Text variant="caption" tone="muted">
-                      cost {formatMoney(p.costPrice, money)}
+                      {t('cost {money}', { money: formatMoney(p.costPrice, money) })}
                     </Text>
                   </Row>
                 </PressableScale>
@@ -297,7 +298,7 @@ function NewPurchaseInner() {
           ) : null}
           {search.trim() && results && results.length === 0 ? (
             <ClayButton
-              label={`Add "${search.trim()}" as a new product`}
+              label={t('Add "{name}" as a new product', { name: search.trim() })}
               icon="package-variant-plus"
               variant="ghost"
               size="sm"
@@ -308,16 +309,16 @@ function NewPurchaseInner() {
 
         {lines.length === 0 ? (
           <Clay rounded="xl">
-            <EmptyState icon="package-variant" title="No items yet" message="Search or scan the products on the supplier's bill." />
+            <EmptyState icon="package-variant" title={t('No items yet')} message={t('Search or scan the products on the supplier\'s bill.')} />
           </Clay>
         ) : (
           <Clay rounded="xl" style={{ gap: space.sm }}>
             <Row>
               <Text variant="subheading" style={{ flex: 1 }}>
-                Items
+                {t('Items')}
               </Text>
               <Text variant="caption" tone="muted">
-                Qty × cost per unit
+                {t('Qty × cost per unit')}
               </Text>
             </Row>
             {lines.map((l, i) => {
@@ -333,7 +334,7 @@ function NewPurchaseInner() {
                       <IconButton
                         icon="close"
                         size={30}
-                        accessibilityLabel={`Remove ${l.name}`}
+                        accessibilityLabel={t('Remove {name}', { name: l.name })}
                         onPress={() => setLines((ls) => ls.filter((x) => x.key !== l.key))}
                       />
                     </Row>
@@ -341,11 +342,11 @@ function NewPurchaseInner() {
                       <View style={styles.cell}>
                         <TextInput
                           value={l.qtyText}
-                          onChangeText={(t) => patch(l.key, { qtyText: t })}
+                          onChangeText={(text) => patch(l.key, { qtyText: text })}
                           keyboardType="decimal-pad"
                           selectTextOnFocus
                           style={styles.cellInput}
-                          accessibilityLabel={`Quantity of ${l.name}`}
+                          accessibilityLabel={t('Quantity of {name}', { name: l.name })}
                         />
                         <Text variant="caption" tone="muted">
                           {l.unit}
@@ -357,11 +358,11 @@ function NewPurchaseInner() {
                       <View style={[styles.cell, { flex: 1.4 }]}>
                         <TextInput
                           value={l.costText}
-                          onChangeText={(t) => patch(l.key, { costText: t })}
+                          onChangeText={(text) => patch(l.key, { costText: text })}
                           keyboardType="decimal-pad"
                           selectTextOnFocus
                           style={styles.cellInput}
-                          accessibilityLabel={`Cost of ${l.name}`}
+                          accessibilityLabel={t('Cost of {name}', { name: l.name })}
                         />
                       </View>
                       <Text variant="amount" style={{ minWidth: 90, textAlign: 'right' }}>
@@ -373,7 +374,7 @@ function NewPurchaseInner() {
                         {[null, ...l.packs].map((k) => (
                           <Chip
                             key={k?.id ?? 'base'}
-                            label={k ? `${k.name} of ${formatQty(k.factor)}` : l.baseUnit}
+                            label={k ? t('{name} of {qty}', { name: k.name, qty: formatQty(k.factor) }) : l.baseUnit}
                             icon={k ? 'package-variant-closed' : 'cube-outline'}
                             selected={l.packId === (k?.id ?? null)}
                             color={colors.teal}
@@ -393,11 +394,11 @@ function NewPurchaseInner() {
                           <Icon name="barcode" size={16} color={colors.muted} />
                           <TextInput
                             value={l.batchText}
-                            onChangeText={(t) => patch(l.key, { batchText: t })}
-                            placeholder="Batch no."
+                            onChangeText={(text) => patch(l.key, { batchText: text })}
+                            placeholder={t('Batch no.')}
                             autoCapitalize="characters"
                             style={styles.cellInput}
-                            accessibilityLabel={`Batch number of ${l.name}`}
+                            accessibilityLabel={t('Batch number of {name}', { name: l.name })}
                           />
                         </View>
                         <View style={[styles.cell, { flex: 1.2 }]}>
@@ -408,11 +409,11 @@ function NewPurchaseInner() {
                           />
                           <TextInput
                             value={l.expiryText}
-                            onChangeText={(t) => patch(l.key, { expiryText: t })}
-                            placeholder="Expiry DD/MM/YYYY"
+                            onChangeText={(text) => patch(l.key, { expiryText: text })}
+                            placeholder={t('Expiry DD/MM/YYYY')}
                             keyboardType="numbers-and-punctuation"
                             style={styles.cellInput}
-                            accessibilityLabel={`Expiry date of ${l.name}`}
+                            accessibilityLabel={t('Expiry date of {name}', { name: l.name })}
                           />
                         </View>
                       </Row>
@@ -427,31 +428,31 @@ function NewPurchaseInner() {
         {lines.length > 0 ? (
           <Animated.View entering={enterUp()} style={{ gap: space.md }}>
             <Row style={{ alignItems: 'flex-start' }}>
-              <Field containerStyle={{ flex: 1 }} label="Discount" value={discount} onChangeText={setDiscount} keyboardType="decimal-pad" placeholder="0" />
-              <Field containerStyle={{ flex: 1 }} label="Supplier bill no." value={ref} onChangeText={setRef} placeholder="Optional" />
+              <Field containerStyle={{ flex: 1 }} label={t('Discount')} value={discount} onChangeText={setDiscount} keyboardType="decimal-pad" placeholder="0" />
+              <Field containerStyle={{ flex: 1 }} label={t('Supplier bill no.')} value={ref} onChangeText={setRef} placeholder={t('Optional')} />
             </Row>
 
             <Clay rounded="xl" style={{ gap: 6 }}>
-              <Line label="Bill total" value={formatMoney(totals.total, money)} strong />
+              <Line label={t('Bill total')} value={formatMoney(totals.total, money)} strong />
               {party && previous !== 0 ? (
                 <Line
-                  label={previous < 0 ? 'Previous balance (you owe)' : 'Previous balance (they owe you)'}
+                  label={previous < 0 ? t('Previous balance (you owe)') : t('Previous balance (they owe you)')}
                   value={formatMoney(Math.abs(previous), money)}
                 />
               ) : null}
-              {party && previous < 0 ? <Line label="Total payable" value={formatMoney(totals.total - previous, money)} strong /> : null}
+              {party && previous < 0 ? <Line label={t('Total payable')} value={formatMoney(totals.total - previous, money)} strong /> : null}
             </Clay>
 
             <Field
-              label="Paid now"
+              label={t('Paid now')}
               value={paid}
-              onChangeText={(t) => {
-                setPaid(t);
+              onChangeText={(text) => {
+                setPaid(text);
                 setError(null);
               }}
               keyboardType="decimal-pad"
               prefix={money.currency}
-              placeholder="0 (all on credit)"
+              placeholder={t('0 (all on credit)')}
               variant="heading"
               style={{ fontSize: 20 }}
             />
@@ -459,7 +460,7 @@ function NewPurchaseInner() {
               {quickPayments(totals.total, previous, 'purchase').map((q) => (
                 <ClayButton
                   key={q.label}
-                  label={q.amount > 0 ? `${q.label} · ${formatMoney(q.amount, money, { compact: true })}` : q.label}
+                  label={q.amount > 0 ? `${t(q.label)} · ${formatMoney(q.amount, money, { compact: true })}` : t(q.label)}
                   size="sm"
                   variant="neutral"
                   onPress={() => setPaid(q.amount > 0 ? moneyToInput(q.amount, settings.decimals) : '')}
@@ -469,7 +470,7 @@ function NewPurchaseInner() {
             {paidValue > 0 ? <PaymentMethodPicker value={method} onChange={setMethod} accent={colors.teal} /> : null}
             {party ? (
               <Clay rounded="lg" color={after < 0 ? 'rgba(210, 71, 63, 0.10)' : 'rgba(62, 158, 104, 0.12)'} style={styles.after}>
-                <Text variant="bodyStrong">{after < 0 ? 'You will owe' : after > 0 ? 'They will owe you' : 'Settled'}</Text>
+                <Text variant="bodyStrong">{after < 0 ? t('You will owe') : after > 0 ? t('They will owe you') : t('Settled')}</Text>
                 <Text variant="heading" color={after < 0 ? colors.danger : colors.success}>
                   {formatMoney(Math.abs(after), money)}
                 </Text>
@@ -486,7 +487,7 @@ function NewPurchaseInner() {
 
       <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
         <ClayButton
-          label={party ? `Save purchase · ${formatMoney(totals.total, money)}` : 'Choose supplier'}
+          label={party ? t('Save purchase · {money}', { money: formatMoney(totals.total, money) }) : t('Choose supplier')}
           icon={party ? 'check' : 'truck-delivery-outline'}
           size="lg"
           variant="teal"
@@ -555,7 +556,7 @@ const styles = StyleSheet.create({
 
 export default function NewPurchase() {
   return (
-    <Guard perm="purchases" title="New purchase">
+    <Guard perm="purchases" title={t('New purchase')}>
       <NewPurchaseInner />
     </Guard>
   );

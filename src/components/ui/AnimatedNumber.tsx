@@ -29,10 +29,10 @@ export function AnimatedNumber({
     const start = Date.now();
     const a = from.current;
     const tick = () => {
-      const t = Math.min(1, (Date.now() - start) / duration);
-      const v = a + (value - a) * emphasizedDecelerate(t);
-      setShown(t >= 1 ? value : v);
-      if (t < 1) raf.current = requestAnimationFrame(tick);
+      const k = Math.min(1, (Date.now() - start) / duration);
+      const v = a + (value - a) * emphasizedDecelerate(k);
+      setShown(k >= 1 ? value : v);
+      if (k < 1) raf.current = requestAnimationFrame(tick);
       else from.current = value;
     };
     raf.current = requestAnimationFrame(tick);

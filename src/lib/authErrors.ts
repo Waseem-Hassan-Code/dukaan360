@@ -1,3 +1,4 @@
+import { t } from '../i18n/core';
 /** Plain-language messages for Firebase Auth and Firestore error codes. */
 const MESSAGES: Record<string, string> = {
   'auth/invalid-email': 'That email address doesn’t look right.',
@@ -30,12 +31,12 @@ export function friendlyError(e: unknown, fallback = 'Something went wrong. Try 
   const code = (e as { code?: unknown })?.code;
   if (typeof code === 'string') {
     const key = code.replace(/^firestore\//, '');
-    if (MESSAGES[key]) return MESSAGES[key];
+    if (MESSAGES[key]) return t(MESSAGES[key]);
   }
   const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : '';
   const inMsg = /\((auth\/[a-z-.]+)\)/.exec(msg)?.[1];
-  if (inMsg && MESSAGES[inMsg]) return MESSAGES[inMsg];
-  return msg && !/^Firebase:/i.test(msg) ? msg : fallback;
+  if (inMsg && MESSAGES[inMsg]) return t(MESSAGES[inMsg]);
+  return msg && !/^Firebase:/i.test(msg) ? t(msg) : t(fallback);
 }
 
 /** Firebase asks for 6+ characters; we ask for 8 with a letter and a digit. */

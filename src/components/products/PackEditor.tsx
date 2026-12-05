@@ -6,6 +6,7 @@ import { Chip, ClayButton, Divider, Field, IconButton, Row, Text } from '@/compo
 import { newLineKey } from '@/lib/cart';
 import { formatMoney, moneyToInput, multiply, parseMoney, parseQty, type MoneyFormat } from '@/lib/money';
 import type { PackInput, ProductPack } from '@/db/types';
+import { t } from '@/i18n';
 
 export type PackDraft = {
   key: string;
@@ -17,7 +18,7 @@ export type PackDraft = {
   wholesale: string;
 };
 
-const NAMES = ['Carton', 'Box', 'Dozen', 'Pack', 'Case', 'Bag', 'Outer', 'Crate'];
+const NAMES = [t('Carton'), t('Box'), t('Dozen'), t('Pack'), t('Case'), t('Bag'), t('Outer'), t('Crate')];
 
 export function packDrafts(packs: ProductPack[], decimals: number): PackDraft[] {
   return packs.map((k) => ({
@@ -39,11 +40,11 @@ export function parsePackDrafts(drafts: PackDraft[]): { packs: PackInput[] } | {
   for (const d of drafts) {
     if (!d.name.trim() && !d.factor.trim()) continue;
     const factor = parseQty(d.factor);
-    if (factor == null || factor <= 1) return { error: `${d.name.trim() || 'Pack'}: enter how many units are in it (more than 1)` };
+    if (factor == null || factor <= 1) return { error: t('{name}: enter how many units are in it (more than 1)', { name: d.name.trim() || t('Pack') }) };
     const retail = d.retail.trim() ? parseMoney(d.retail) : null;
     const wholesale = d.wholesale.trim() ? parseMoney(d.wholesale) : null;
-    if (d.retail.trim() && (retail == null || retail < 0)) return { error: `${d.name}: check the price` };
-    if (d.wholesale.trim() && (wholesale == null || wholesale < 0)) return { error: `${d.name}: check the wholesale price` };
+    if (d.retail.trim() && (retail == null || retail < 0)) return { error: t('{name}: check the price', { name: d.name }) };
+    if (d.wholesale.trim() && (wholesale == null || wholesale < 0)) return { error: t('{name}: check the wholesale price', { name: d.name }) };
     packs.push({ id: d.id, name: d.name.trim(), factor, barcode: d.barcode.trim() || null, retailPrice: retail, wholesalePrice: wholesale });
   }
   return { packs };
@@ -88,10 +89,10 @@ export function PackEditor({
           <Animated.View key={d.key} entering={enterItem(i)} exiting={FadeOutLeft.duration(160)} layout={layoutTransition} style={styles.pack}>
             <Row>
               <Text variant="bodyStrong" style={{ flex: 1 }}>
-                {d.name.trim() || 'New pack'}
+                {d.name.trim() || t('New pack')}
                 {factor ? ` = ${factor} ${unit}` : ''}
               </Text>
-              <IconButton icon="close" size={30} accessibilityLabel={`Remove ${d.name || 'pack'}`} onPress={() => onChange(drafts.filter((x) => x.key !== d.key))} />
+              <IconButton icon="close" size={30} accessibilityLabel={t('Remove {name}', { name: d.name || 'pack' })} onPress={() => onChange(drafts.filter((x) => x.key !== d.key))} />
             </Row>
             {!d.name.trim() ? (
               <Row style={{ flexWrap: 'wrap' }} gap={6}>
@@ -101,56 +102,56 @@ export function PackEditor({
               </Row>
             ) : null}
             <Row style={{ alignItems: 'flex-start' }}>
-              <Field containerStyle={{ flex: 1.2 }} label="Name" value={d.name} onChangeText={(t) => patch(d.key, { name: t })} placeholder="Carton" />
-              <Field containerStyle={{ flex: 1 }} label={`${unit} in it`} value={d.factor} onChangeText={(t) => patch(d.key, { factor: t })} keyboardType="decimal-pad" placeholder="24" />
+              <Field containerStyle={{ flex: 1.2 }} label={t('Name')} value={d.name} onChangeText={(text) => patch(d.key, { name: text })} placeholder={t('Carton')} />
+              <Field containerStyle={{ flex: 1 }} label={t('{unit} in it', { unit })} value={d.factor} onChangeText={(text) => patch(d.key, { factor: text })} keyboardType="decimal-pad" placeholder="24" />
             </Row>
             <Field
-              label="Pack barcode (optional)"
+              label={t('Pack barcode (optional)')}
               value={d.barcode}
-              onChangeText={(t) => patch(d.key, { barcode: t })}
-              placeholder="Printed on the carton"
+              onChangeText={(text) => patch(d.key, { barcode: text })}
+              placeholder={t('Printed on the carton')}
               keyboardType="number-pad"
               right={
                 <Row gap={6}>
                   <IconButton
                     icon="barcode-scan"
                     size={36}
-                    accessibilityLabel="Scan pack barcode"
+                    accessibilityLabel={t('Scan pack barcode')}
                     onPress={() => router.push({ pathname: '/scanner', params: { mode: 'pick', target: scanTarget(d.key) } })}
                   />
-                  <IconButton icon="auto-fix" size={36} accessibilityLabel="Generate in-store barcode" onPress={() => onGenerate(d.key)} />
+                  <IconButton icon="auto-fix" size={36} accessibilityLabel={t('Generate in-store barcode')} onPress={() => onGenerate(d.key)} />
                 </Row>
               }
             />
             <Row style={{ alignItems: 'flex-start' }}>
               <Field
                 containerStyle={{ flex: 1 }}
-                label="Pack price"
+                label={t('Pack price')}
                 value={d.retail}
-                onChangeText={(t) => patch(d.key, { retail: t })}
+                onChangeText={(text) => patch(d.key, { retail: text })}
                 keyboardType="decimal-pad"
-                placeholder={autoRetail != null ? moneyToInput(autoRetail, money.decimals) : 'Auto'}
+                placeholder={autoRetail != null ? moneyToInput(autoRetail, money.decimals) : t('Auto')}
               />
               <Field
                 containerStyle={{ flex: 1 }}
-                label="Wholesale"
+                label={t('Wholesale')}
                 value={d.wholesale}
-                onChangeText={(t) => patch(d.key, { wholesale: t })}
+                onChangeText={(text) => patch(d.key, { wholesale: text })}
                 keyboardType="decimal-pad"
-                placeholder={autoWholesale != null ? moneyToInput(autoWholesale, money.decimals) : 'Optional'}
+                placeholder={autoWholesale != null ? moneyToInput(autoWholesale, money.decimals) : t('Optional')}
               />
             </Row>
             <Text variant="caption" tone={saving > 0 ? 'success' : 'muted'}>
               {saving > 0
-                ? `Customer saves ${formatMoney(saving, money)} compared with buying ${factor} ${unit} singly.`
-                : 'Leave prices empty to charge the unit price × the number inside.'}
+                ? t('Customer saves {money} compared with buying {factor} {unit} singly.', { money: formatMoney(saving, money), factor, unit })
+                : t('Leave prices empty to charge the unit price × the number inside.')}
             </Text>
             {i < drafts.length - 1 ? <Divider /> : null}
           </Animated.View>
         );
       })}
       <ClayButton
-        label={drafts.length ? 'Add another pack size' : 'Add a carton / box size'}
+        label={drafts.length ? t('Add another pack size') : t('Add a carton / box size')}
         icon="package-variant-closed-plus"
         variant="ghost"
         size="sm"

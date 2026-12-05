@@ -13,6 +13,7 @@ import { successFeedback, warningFeedback } from '@/state/feedback';
 import { customerWord } from '@/lib/business';
 import { moneyToInput, parseMoney } from '@/lib/money';
 import { Guard } from '@/components/staff/Guard';
+import { t } from '@/i18n';
 
 type OpeningSide = 'they_owe' | 'we_owe';
 
@@ -64,11 +65,11 @@ function PartyEditorInner() {
 
   const save = async () => {
     const e: Record<string, string> = {};
-    if (!name.trim()) e.name = 'Name is required';
+    if (!name.trim()) e.name = t('Name is required');
     const lim = limit.trim() ? parseMoney(limit) : null;
-    if (limit.trim() && (lim == null || lim < 0)) e.limit = 'Enter a valid amount';
+    if (limit.trim() && (lim == null || lim < 0)) e.limit = t('Enter a valid amount');
     const open = opening.trim() ? parseMoney(opening) : 0;
-    if (open == null || open < 0) e.opening = 'Enter a valid amount';
+    if (open == null || open < 0) e.opening = t('Enter a valid amount');
     if (Object.keys(e).length) {
       warningFeedback();
       setErrors(e);
@@ -93,11 +94,11 @@ function PartyEditorInner() {
       } else if (partyId) {
         await updateParty(db, partyId, input);
         successFeedback();
-        toast.show('Saved');
+        toast.show(t('Saved'));
         router.back();
       }
     } catch (err) {
-      toast.show(err instanceof Error ? err.message : 'Could not save', 'danger');
+      toast.show(err instanceof Error ? t(err.message) : t('Could not save'), 'danger');
       setSaving(false);
     }
   };
@@ -105,19 +106,19 @@ function PartyEditorInner() {
   const remove = () => {
     if (!partyId) return;
     confirm({
-      title: 'Remove this account?',
-      message: 'Accounts with history are archived so old bills stay complete.',
-      confirmLabel: 'Remove',
+      title: t('Remove this account?'),
+      message: t('Accounts with history are archived so old bills stay complete.'),
+      confirmLabel: t('Remove'),
       tone: 'danger',
       icon: 'account-remove-outline',
     }).then(async (ok) => {
       if (!ok) return;
       try {
         const r = await removeParty(db, partyId);
-        toast.show(r === 'archived' ? 'Account archived' : 'Account deleted', 'info');
+        toast.show(r === 'archived' ? t('Account archived') : t('Account deleted'), 'info');
         router.dismissTo('/parties');
       } catch (err) {
-        toast.show(err instanceof Error ? err.message : 'Could not remove', 'warning');
+        toast.show(err instanceof Error ? t(err.message) : t('Could not remove'), 'warning');
       }
     });
   };
@@ -131,9 +132,9 @@ function PartyEditorInner() {
         showsVerticalScrollIndicator={false}
       >
         <Header
-          title={isNew ? (kind === 'supplier' ? 'New supplier' : `New ${word.toLowerCase()}`) : 'Edit account'}
+          title={isNew ? (kind === 'supplier' ? t('New supplier') : t('New {word}', { word: t(word).toLowerCase() })) : t('Edit account')}
           back
-          right={!isNew ? <IconButton icon="trash-can-outline" color={colors.danger} accessibilityLabel="Remove account" onPress={remove} /> : null}
+          right={!isNew ? <IconButton icon="trash-can-outline" color={colors.danger} accessibilityLabel={t('Remove account')} onPress={remove} /> : null}
         />
 
         <Animated.View entering={enterItem(0)}>
@@ -141,23 +142,23 @@ function PartyEditorInner() {
             <Segmented<PartyKind>
               options={[
                 { value: 'customer', label: word, icon: 'account-outline' },
-                { value: 'supplier', label: 'Supplier', icon: 'truck-delivery-outline' },
-                { value: 'both', label: 'Both' },
+                { value: 'supplier', label: t('Supplier'), icon: 'truck-delivery-outline' },
+                { value: 'both', label: t('Both') },
               ]}
               value={kind}
               onChange={setKind}
               color={kind === 'supplier' ? colors.teal : colors.primary}
             />
-            <Field label="Name" value={name} onChangeText={(t) => { setName(t); setErrors({}); }} error={errors.name} icon="account-outline" placeholder={kind === 'supplier' ? 'e.g. Nestlé distributor' : 'e.g. Bismillah General Store'} autoFocus={isNew} />
-            <Field label="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" icon="phone-outline" />
-            <Field label="Address" value={address} onChangeText={setAddress} icon="map-marker-outline" />
+            <Field label={t('Name')} value={name} onChangeText={(text) => { setName(text); setErrors({}); }} error={errors.name} icon="account-outline" placeholder={kind === 'supplier' ? t('e.g. Nestlé distributor') : t('e.g. Bismillah General Store')} autoFocus={isNew} />
+            <Field label={t('Phone')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" icon="phone-outline" />
+            <Field label={t('Address')} value={address} onChangeText={setAddress} icon="map-marker-outline" />
             <Field
-              label="Area / route (optional)"
+              label={t('Area / route (optional)')}
               value={area}
               onChangeText={setArea}
               icon="map-marker-path"
-              placeholder="e.g. Saddar, Route 3"
-              hint="Group shops by delivery route. Used to filter accounts and orders."
+              placeholder={t('e.g. Saddar, Route 3')}
+              hint={t('Group shops by delivery route. Used to filter accounts and orders.')}
             />
             {areas && areas.length > 0 ? (
               <Row style={{ flexWrap: 'wrap' }}>
@@ -172,24 +173,24 @@ function PartyEditorInner() {
         {kind !== 'supplier' ? (
           <Animated.View entering={enterItem(1)}>
             <Clay rounded="xl" style={styles.card}>
-              <Text variant="subheading">Selling to this account</Text>
+              <Text variant="subheading">{t('Selling to this account')}</Text>
               <Segmented
                 options={[
-                  { value: 'retail', label: 'Retail prices', icon: 'storefront-outline' },
-                  { value: 'wholesale', label: 'Wholesale prices', icon: 'truck-outline' },
+                  { value: 'retail', label: t('Retail prices'), icon: 'storefront-outline' },
+                  { value: 'wholesale', label: t('Wholesale prices'), icon: 'truck-outline' },
                 ]}
                 value={tier}
                 onChange={setTier}
                 color={tier === 'wholesale' ? colors.teal : colors.primary}
               />
               <Field
-                label="Credit limit (optional)"
+                label={t('Credit limit (optional)')}
                 value={limit}
                 onChangeText={setLimit}
                 keyboardType="decimal-pad"
                 prefix={money.currency}
                 error={errors.limit}
-                hint="You'll be warned before a sale takes them over this amount."
+                hint={t('You\'ll be warned before a sale takes them over this amount.')}
               />
             </Clay>
           </Animated.View>
@@ -198,14 +199,14 @@ function PartyEditorInner() {
         {isNew ? (
           <Animated.View entering={enterItem(2)}>
             <Clay rounded="xl" style={styles.card}>
-              <Text variant="subheading">Old balance (optional)</Text>
+              <Text variant="subheading">{t('Old balance (optional)')}</Text>
               <Text variant="caption" tone="muted">
-                Anything owed from before you started using the app.
+                {t('Anything owed from before you started using the app.')}
               </Text>
               <Segmented<OpeningSide>
                 options={[
-                  { value: 'they_owe', label: 'They owe me', icon: 'arrow-bottom-left' },
-                  { value: 'we_owe', label: 'I owe them', icon: 'arrow-top-right' },
+                  { value: 'they_owe', label: t('They owe me'), icon: 'arrow-bottom-left' },
+                  { value: 'we_owe', label: t('I owe them'), icon: 'arrow-top-right' },
                 ]}
                 value={side}
                 onChange={setSide}
@@ -217,11 +218,11 @@ function PartyEditorInner() {
         ) : null}
 
         <Animated.View entering={enterUp(120)}>
-          <Field label="Note (optional)" value={note} onChangeText={setNote} multiline />
+          <Field label={t('Note (optional)')} value={note} onChangeText={setNote} multiline />
         </Animated.View>
       </ScrollView>
       <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
-        <ClayButton label={isNew ? 'Add account' : 'Save'} icon="check" size="lg" onPress={save} loading={saving} full />
+        <ClayButton label={isNew ? t('Add account') : t('Save')} icon="check" size="lg" onPress={save} loading={saving} full />
       </View>
     </KeyboardAvoidingView>
   );
@@ -246,7 +247,7 @@ const styles = StyleSheet.create({
 
 export default function PartyEditor() {
   return (
-    <Guard perm="accountsEdit" title="Account">
+    <Guard perm="accountsEdit" title={t('Account')}>
       <PartyEditorInner />
     </Guard>
   );

@@ -28,6 +28,7 @@ import { balanceTotals, listAreas, listParties, type PartyFilter } from '@/db/pa
 import { useSettings } from '@/state/settings';
 import { customerWord } from '@/lib/business';
 import { formatMoney } from '@/lib/money';
+import { t, tn } from '@/i18n';
 
 export default function Ledger() {
   const insets = useSafeAreaInsets();
@@ -46,21 +47,21 @@ export default function Ledger() {
     ['parties', 'sales', 'purchases', 'payments'],
   );
 
-  const t = data?.totals;
+  const tot = data?.totals;
   const fmt = (v: number) => formatMoney(v, money);
   const newKind = filter === 'suppliers' ? 'supplier' : 'customer';
 
   const header = (
     <View style={{ gap: space.md, paddingHorizontal: space.lg }}>
       <Header
-        title="Ledger"
-        subtitle="Credit accounts: who owes you, and whom you owe"
+        title={t('Ledger')}
+        subtitle={t('Credit accounts: who owes you, and whom you owe')}
         right={
           <Row>
-          <IconButton icon="clipboard-list-outline" accessibilityLabel="Orders and quotations" onPress={() => router.push('/orders')} />
+          <IconButton icon="clipboard-list-outline" accessibilityLabel={t('Orders and quotations')} onPress={() => router.push('/orders')} />
           <IconButton
             icon="cash-sync"
-            accessibilityLabel="Record a payment"
+            accessibilityLabel={t('Record a payment')}
             onPress={() => router.push({ pathname: '/payment', params: { direction: filter === 'suppliers' ? 'out' : 'in' } })}
           />
           </Row>
@@ -68,33 +69,33 @@ export default function Ledger() {
       />
       <Row gap={space.md}>
         <Animated.View entering={enterItem(0)} style={{ flex: 1 }}>
-          <PressableScale onPress={() => setFilter('customers')} accessibilityLabel="Total to receive">
+          <PressableScale onPress={() => setFilter('customers')} accessibilityLabel={t('Total to receive')}>
             <ClayTint color={colors.success} rounded="lg" strength={0.8} style={styles.total}>
               <Row gap={6}>
                 <Icon name="arrow-bottom-left" size={18} color={colors.white} />
                 <Text variant="label" color="rgba(255,255,255,0.9)">
-                  To receive
+                  {t('To receive')}
                 </Text>
               </Row>
-              <AnimatedNumber value={t?.toReceive ?? 0} format={fmt} variant="heading" color={colors.white} numberOfLines={1} adjustsFontSizeToFit />
+              <AnimatedNumber value={tot?.toReceive ?? 0} format={fmt} variant="heading" color={colors.white} numberOfLines={1} adjustsFontSizeToFit />
               <Text variant="caption" color="rgba(255,255,255,0.85)">
-                from {t?.receiveCount ?? 0} account{t?.receiveCount === 1 ? '' : 's'}
+                {tn('from {count} account', 'from {count} accounts', tot?.receiveCount ?? 0)}
               </Text>
             </ClayTint>
           </PressableScale>
         </Animated.View>
         <Animated.View entering={enterItem(1)} style={{ flex: 1 }}>
-          <PressableScale onPress={() => setFilter('suppliers')} accessibilityLabel="Total to pay">
+          <PressableScale onPress={() => setFilter('suppliers')} accessibilityLabel={t('Total to pay')}>
             <ClayTint color={colors.danger} rounded="lg" strength={0.8} style={styles.total}>
               <Row gap={6}>
                 <Icon name="arrow-top-right" size={18} color={colors.white} />
                 <Text variant="label" color="rgba(255,255,255,0.9)">
-                  To pay
+                  {t('To pay')}
                 </Text>
               </Row>
-              <AnimatedNumber value={t?.toPay ?? 0} format={fmt} variant="heading" color={colors.white} numberOfLines={1} adjustsFontSizeToFit />
+              <AnimatedNumber value={tot?.toPay ?? 0} format={fmt} variant="heading" color={colors.white} numberOfLines={1} adjustsFontSizeToFit />
               <Text variant="caption" color="rgba(255,255,255,0.85)">
-                to {t?.payCount ?? 0} account{t?.payCount === 1 ? '' : 's'}
+                {tn('to {count} account', 'to {count} accounts', tot?.payCount ?? 0)}
               </Text>
             </ClayTint>
           </PressableScale>
@@ -103,17 +104,17 @@ export default function Ledger() {
       <Segmented<PartyFilter>
         options={[
           { value: 'customers', label: word, icon: 'account-group-outline' },
-          { value: 'suppliers', label: 'Suppliers', icon: 'truck-delivery-outline' },
-          { value: 'all', label: 'All' },
+          { value: 'suppliers', label: t('Suppliers'), icon: 'truck-delivery-outline' },
+          { value: 'all', label: t('All') },
         ]}
         value={filter}
         onChange={setFilter}
         color={filter === 'suppliers' ? colors.teal : colors.primary}
       />
-      <Field value={search} onChangeText={setSearch} placeholder="Search name, phone or area" icon="magnify" autoCorrect={false} />
+      <Field value={search} onChangeText={setSearch} placeholder={t('Search name, phone or area')} icon="magnify" autoCorrect={false} />
       {data && data.areas.length > 0 ? (
         <ChipRow style={{ marginHorizontal: -space.lg }}>
-          <Chip label="All areas" icon="map-marker-multiple-outline" selected={area == null} onPress={() => setArea(null)} color={colors.plum} />
+          <Chip label={t('All areas')} icon="map-marker-multiple-outline" selected={area == null} onPress={() => setArea(null)} color={colors.plum} />
           {data.areas.map((a) => (
             <Chip key={a} label={a} selected={area === a} onPress={() => setArea(area === a ? null : a)} color={colors.plum} />
           ))}
@@ -142,15 +143,15 @@ export default function Ledger() {
             <Clay rounded="xl" style={{ marginHorizontal: space.lg }}>
               <EmptyState
                 icon="book-account-outline"
-                title={search ? 'No match' : filter === 'suppliers' ? 'No suppliers yet' : `No ${word.toLowerCase()} yet`}
+                title={search ? t('No match') : filter === 'suppliers' ? t('No suppliers yet') : t('No {word} yet', { word: t(word).toLowerCase() })}
                 message={
                   search
-                    ? 'Try another name or number.'
+                    ? t('Try another name or number.')
                     : filter === 'suppliers'
-                      ? 'Add the companies and vendors you buy from. Unpaid purchases are tracked here.'
-                      : 'Add people you sell to on credit. Unpaid amounts carry over to their next bill.'
+                      ? t('Add the companies and vendors you buy from. Unpaid purchases are tracked here.')
+                      : t('Add people you sell to on credit. Unpaid amounts carry over to their next bill.')
                 }
-                action={search ? undefined : `Add ${newKind}`}
+                action={search ? undefined : (newKind === 'supplier' ? t('Add supplier') : t('Add customer'))}
                 onAction={() => router.push({ pathname: '/party/edit/[id]', params: { id: 'new', kind: newKind } })}
               />
             </Clay>
@@ -161,7 +162,7 @@ export default function Ledger() {
         <PressableScale
           haptic
           pressedScale={0.9}
-          accessibilityLabel={`Add ${newKind}`}
+          accessibilityLabel={(newKind === 'supplier' ? t('Add supplier') : t('Add customer'))}
           onPress={() => router.push({ pathname: '/party/edit/[id]', params: { id: 'new', kind: newKind } })}
         >
           <ClayTint color={filter === 'suppliers' ? colors.teal : colors.primary} rounded="lg" style={styles.fabFace}>

@@ -13,7 +13,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, DURATION, EASING, enterItem, enterUp, popIn, radius, shadows, space, SPRING } from '@/theme';
+import { colors, DURATION, EASING, enterItem, enterUp, popIn, radius, shadows, space, SPRING, sh, isDark } from '@/theme';
 import { Backdrop, Badge, ClayButton, Divider, Icon, IconButton, PressableScale, Row, Text, useToast } from '@/components/ui';
 import { useQuery } from '@/db/hooks';
 import { getSale } from '@/db/sales';
@@ -24,6 +24,7 @@ import { useSettings } from '@/state/settings';
 import { formatMoney, formatPercent, formatQty } from '@/lib/money';
 import { formatDateTime } from '@/lib/dates';
 import { PAYMENT_LABELS, receiptHtml, receiptPageHeight } from '@/lib/receiptHtml';
+import { t } from '@/i18n';
 
 function SuccessBurst() {
   const reduced = useReducedMotion();
@@ -59,7 +60,7 @@ function Zigzag({ width }: { width: number }) {
   d += `L${width} 0 Z`;
   return (
     <Svg width={width} height={9} style={{ marginTop: -1 }}>
-      <Path d={d} fill={colors.white} />
+      <Path d={d} fill={PAPER} />
     </Svg>
   );
 }
@@ -81,7 +82,7 @@ export default function Receipt() {
     try {
       await Print.printAsync({ html: receiptHtml(sale, business, fmt) });
     } catch {
-      toast.show('Printing was cancelled or failed', 'warning');
+      toast.show(t('Printing was cancelled or failed'), 'warning');
     } finally {
       setWorking(null);
     }
@@ -99,10 +100,10 @@ export default function Receipt() {
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `Receipt ${sale.number}` });
       } else {
-        toast.show('Sharing is not available on this device', 'warning');
+        toast.show(t('Sharing is not available on this device'), 'warning');
       }
     } catch {
-      toast.show('Could not create the PDF', 'danger');
+      toast.show(t('Could not create the PDF'), 'danger');
     } finally {
       setWorking(null);
     }
@@ -137,7 +138,7 @@ export default function Receipt() {
         await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `Invoice ${sale.number}` });
       }
     } catch {
-      toast.show('Could not create the invoice', 'danger');
+      toast.show(t('Could not create the invoice'), 'danger');
     } finally {
       setWorking(null);
     }
@@ -159,22 +160,22 @@ export default function Receipt() {
           <View style={{ alignItems: 'center', gap: space.sm }}>
             <SuccessBurst />
             <Animated.View entering={enterUp(150)} style={{ alignItems: 'center' }}>
-              <Text variant="title">Sale complete</Text>
+              <Text variant="title">{t('Sale complete')}</Text>
               {sale && sale.partyId != null && sale.balanceAfter != null ? (
                 <Animated.View entering={popIn(300)} style={[styles.changePill, sale.balanceAfter > 0 && { backgroundColor: colors.dangerSoft }]}>
                   <Text variant="subheading" tone={sale.balanceAfter > 0 ? 'danger' : 'success'}>
                     {sale.balanceAfter > 0
-                      ? `${sale.partyName} now owes ${formatMoney(sale.balanceAfter, fmt)}`
+                      ? t('{partyName} now owes {money}', { partyName: sale.partyName, money: formatMoney(sale.balanceAfter, fmt) })
                       : sale.balanceAfter < 0
-                        ? `Advance of ${formatMoney(-sale.balanceAfter, fmt)}`
-                        : 'Account fully settled'}
+                        ? t('Advance of {money}', { money: formatMoney(-sale.balanceAfter, fmt) })
+                        : t('Account fully settled')}
                   </Text>
                 </Animated.View>
               ) : null}
               {sale && sale.changeDue > 0 ? (
                 <Animated.View entering={popIn(300)} style={styles.changePill}>
                   <Text variant="subheading" tone="success">
-                    Give change: {formatMoney(sale.changeDue, fmt)}
+                    {t('Give change: {money}', { money: formatMoney(sale.changeDue, fmt) })}
                   </Text>
                 </Animated.View>
               ) : null}
@@ -182,9 +183,9 @@ export default function Receipt() {
           </View>
         ) : (
           <Row>
-            <IconButton icon="arrow-left" accessibilityLabel="Back" onPress={() => router.back()} />
+            <IconButton icon="arrow-left" accessibilityLabel={t('Back')} onPress={() => router.back()} />
             <Text variant="title" style={{ flex: 1 }}>
-              Receipt
+              {t('Receipt')}
             </Text>
           </Row>
         )}
@@ -194,7 +195,7 @@ export default function Receipt() {
             <View style={styles.paper} onLayout={(e) => setPaperW(e.nativeEvent.layout.width)}>
               <View style={{ alignItems: 'center', gap: 2 }}>
                 <Text variant="heading" align="center">
-                  {settings.businessName || 'Receipt'}
+                  {settings.businessName || t('Receipt')}
                 </Text>
                 {settings.address ? (
                   <Text variant="caption" tone="muted" align="center">
@@ -213,17 +214,17 @@ export default function Receipt() {
                 ) : null}
                 {settings.taxId ? (
                   <Text variant="caption" tone="muted">
-                    {settings.taxIdLabel}: {settings.taxId}
+                    {t(settings.taxIdLabel || 'Tax ID')}: {settings.taxId}
                   </Text>
                 ) : null}
               </View>
               <Divider style={styles.dashed} />
               <Row style={{ justifyContent: 'space-between' }}>
                 <Text variant="bodyStrong">{sale.number}</Text>
-                {sale.kind === 'wholesale' ? <Badge label="Wholesale" tone="teal" icon="truck-outline" /> : null}
+                {sale.kind === 'wholesale' ? <Badge label={t('Wholesale')} tone="teal" icon="truck-outline" /> : null}
               </Row>
               <Text variant="caption" tone="muted">
-                {formatDateTime(sale.createdAt, locale)} · {PAYMENT_LABELS[sale.paymentMethod]}
+                {formatDateTime(sale.createdAt, locale)} · {t(PAYMENT_LABELS[sale.paymentMethod])}
                 {sale.staffName ? ` · ${sale.staffName}` : ''}
                 {sale.partyName || sale.customerName ? ` · ${sale.partyName ?? sale.customerName}` : ''}
               </Text>
@@ -240,38 +241,38 @@ export default function Receipt() {
                   </Row>
                   <Text variant="caption" tone="muted">
                     {formatQty(i.qty)} {i.unit} × {formatMoney(i.unitPrice, fmt)}
-                    {i.priceTier === 'wholesale' ? ' · wholesale' : ''}
+                    {i.priceTier === 'wholesale' ? t(' · wholesale') : ''}
                     {i.discount > 0 ? ` · −${formatMoney(i.discount, fmt)}` : ''}
                   </Text>
                 </View>
               ))}
               <Divider style={styles.dashed} />
-              <Line label="Subtotal" value={formatMoney(sale.subtotal, fmt)} />
-              {sale.discount > 0 ? <Line label="Discount" value={`−${formatMoney(sale.discount, fmt)}`} /> : null}
+              <Line label={t('Subtotal')} value={formatMoney(sale.subtotal, fmt)} />
+              {sale.discount > 0 ? <Line label={t('Discount')} value={`−${formatMoney(sale.discount, fmt)}`} /> : null}
               {sale.tax > 0 ? (
                 <Line
-                  label={`${settings.taxLabel}${
+                  label={`${t(settings.taxLabel)}${
                     new Set(sale.items.filter((x) => x.tax > 0).map((x) => x.taxRate)).size === 1
                       ? ` ${formatPercent(sale.items.find((x) => x.tax > 0)!.taxRate)}`
                       : ''
-                  }${sale.taxMode === 'inclusive' ? ' (included)' : ''}`}
+                  }${sale.taxMode === 'inclusive' ? t(' (included)') : ''}`}
                   value={formatMoney(sale.tax, fmt)}
                 />
               ) : null}
               <Row style={{ justifyContent: 'space-between', marginTop: 4 }}>
-                <Text variant="heading">Total</Text>
+                <Text variant="heading">{t('Total')}</Text>
                 <Text variant="heading" style={{ fontVariant: ['tabular-nums'] }}>
                   {formatMoney(sale.total, fmt)}
                 </Text>
               </Row>
               {sale.partyId != null && sale.previousBalance != null && sale.balanceAfter != null ? (
                 <>
-                  <Line label="Previous balance" value={formatMoney(sale.previousBalance, fmt)} />
-                  <Line label="Total due" value={formatMoney(sale.previousBalance + sale.total, fmt)} />
-                  <Line label={`Paid now${sale.paid > 0 ? ` (${PAYMENT_LABELS[sale.paymentMethod]})` : ''}`} value={formatMoney(sale.paid, fmt)} />
+                  <Line label={t('Previous balance')} value={formatMoney(sale.previousBalance, fmt)} />
+                  <Line label={t('Total due')} value={formatMoney(sale.previousBalance + sale.total, fmt)} />
+                  <Line label={sale.paid > 0 ? t('Paid now ({method})', { method: t(PAYMENT_LABELS[sale.paymentMethod]) }) : t('Paid now')} value={formatMoney(sale.paid, fmt)} />
                   <Row style={{ justifyContent: 'space-between', marginTop: 4 }}>
                     <Text variant="bodyStrong" tone={sale.balanceAfter > 0 ? 'danger' : 'success'}>
-                      {sale.balanceAfter >= 0 ? 'Balance due' : 'Advance'}
+                      {sale.balanceAfter >= 0 ? t('Balance due') : t('Advance')}
                     </Text>
                     <Text variant="bodyStrong" tone={sale.balanceAfter > 0 ? 'danger' : 'success'} style={{ fontVariant: ['tabular-nums'] }}>
                       {formatMoney(Math.abs(sale.balanceAfter), fmt)}
@@ -280,15 +281,15 @@ export default function Receipt() {
                 </>
               ) : (
                 <>
-                  <Line label={`Paid (${PAYMENT_LABELS[sale.paymentMethod]})`} value={formatMoney(sale.paid, fmt)} />
-                  {sale.changeDue > 0 ? <Line label="Change" value={formatMoney(sale.changeDue, fmt)} /> : null}
+                  <Line label={t('Paid ({method})', { method: t(PAYMENT_LABELS[sale.paymentMethod]) })} value={formatMoney(sale.paid, fmt)} />
+                  {sale.changeDue > 0 ? <Line label={t('Change')} value={formatMoney(sale.changeDue, fmt)} /> : null}
                 </>
               )}
               {settings.receiptFooter ? (
                 <>
                   <Divider style={styles.dashed} />
                   <Text variant="caption" tone="soft" align="center">
-                    {settings.receiptFooter}
+                    {t(settings.receiptFooter)}
                   </Text>
                 </>
               ) : null}
@@ -298,7 +299,7 @@ export default function Receipt() {
         ) : null}
         {extra && extra.returns.length > 0 ? (
           <View style={{ gap: space.sm }}>
-            <Text variant="subheading">Returns on this bill</Text>
+            <Text variant="subheading">{t('Returns on this bill')}</Text>
             {extra.returns.map((r) => (
               <PressableScale key={r.id} onPress={() => router.push({ pathname: '/return/[id]', params: { id: String(r.id) } })} pressedScale={0.98}>
                 <Row style={styles.returnRow}>
@@ -318,12 +319,12 @@ export default function Receipt() {
 
       <View style={[styles.actions, { paddingBottom: insets.bottom + space.md }]}>
         <Row>
-          <ClayButton label="Print" icon="printer-outline" variant="neutral" size="sm" onPress={print} loading={working === 'print'} style={{ flex: 1 }} full />
-          <ClayButton label="Receipt" icon="share-variant-outline" variant="neutral" size="sm" onPress={share} loading={working === 'share'} style={{ flex: 1 }} full />
-          <ClayButton label="A4 invoice" icon="file-document-outline" variant="neutral" size="sm" onPress={shareA4} loading={working === 'a4'} style={{ flex: 1 }} full />
+          <ClayButton label={t('Print')} icon="printer-outline" variant="neutral" size="sm" onPress={print} loading={working === 'print'} style={{ flex: 1 }} full />
+          <ClayButton label={t('Receipt')} icon="share-variant-outline" variant="neutral" size="sm" onPress={share} loading={working === 'share'} style={{ flex: 1 }} full />
+          <ClayButton label={t('A4 invoice')} icon="file-document-outline" variant="neutral" size="sm" onPress={shareA4} loading={working === 'a4'} style={{ flex: 1 }} full />
           {!isFresh ? (
             <ClayButton
-              label="Return"
+              label={t('Return')}
               icon="keyboard-return"
               variant="neutral"
               size="sm"
@@ -336,15 +337,15 @@ export default function Receipt() {
         {sale?.partyId != null ? (
           <Row>
             <ClayButton
-              label="Account"
+              label={t('Account')}
               icon="book-account-outline"
               variant="neutral"
               onPress={() => router.push({ pathname: '/party/[id]', params: { id: String(sale?.partyId) } })}
             />
-            <ClayButton label={isFresh ? 'New sale' : 'Done'} icon={isFresh ? 'plus' : 'check'} size="lg" onPress={done} style={{ flex: 1 }} full />
+            <ClayButton label={isFresh ? t('New sale') : t('Done')} icon={isFresh ? 'plus' : 'check'} size="lg" onPress={done} style={{ flex: 1 }} full />
           </Row>
         ) : (
-          <ClayButton label={isFresh ? 'New sale' : 'Done'} icon={isFresh ? 'plus' : 'check'} size="lg" onPress={done} full />
+          <ClayButton label={isFresh ? t('New sale') : t('Done')} icon={isFresh ? 'plus' : 'check'} size="lg" onPress={done} full />
         )}
       </View>
     </View>
@@ -363,6 +364,9 @@ function Line({ label, value }: { label: string; value: string }) {
     </Row>
   );
 }
+
+/** The on-screen receipt is white paper by day and a dark slip at night (its text follows the theme). */
+const PAPER = isDark ? colors.surfaceSolid : colors.white;
 
 const styles = StyleSheet.create({
   scroll: { paddingHorizontal: space.lg, gap: space.lg, maxWidth: 560, width: '100%', alignSelf: 'center' },
@@ -385,9 +389,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.successSoft,
   },
-  paperWrap: { boxShadow: '6px 12px 22px rgba(120, 92, 70, 0.16)', borderRadius: radius.md },
+  paperWrap: { boxShadow: `6px 12px 22px ${sh(0.16)}`, borderRadius: radius.md },
   paper: {
-    backgroundColor: colors.white,
+    backgroundColor: PAPER,
     borderTopLeftRadius: radius.md,
     borderTopRightRadius: radius.md,
     padding: space.xl,

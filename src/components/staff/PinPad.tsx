@@ -5,6 +5,7 @@ import { colors, radius, shadows, space } from '@/theme';
 import { Icon, PressableScale, Text } from '@/components/ui';
 import { tapFeedback } from '@/state/feedback';
 import { PIN_MAX } from '@/lib/pin';
+import { t } from '@/i18n';
 
 export type PinPadHandle = { shake: () => void; clear: () => void };
 
@@ -46,7 +47,7 @@ export const PinPad = forwardRef<PinPadHandle, { onSubmit: (pin: string) => void
 
     return (
       <View style={styles.wrap}>
-        <Animated.View style={[styles.dots, dots]} accessibilityLabel={`${pin.length} digits entered`} accessibilityLiveRegion="polite">
+        <Animated.View style={[styles.dots, dots]} accessibilityLabel={t('{length} digits entered', { length: pin.length })} accessibilityLiveRegion="polite">
           {Array.from({ length: Math.max(minLength, Math.min(PIN_MAX, pin.length + (pin.length < PIN_MAX ? 1 : 0))) }, (_, i) => (
             <View key={i} style={[styles.dot, i < pin.length && { backgroundColor: accent, borderColor: accent }]} />
           ))}
@@ -63,7 +64,7 @@ export const PinPad = forwardRef<PinPadHandle, { onSubmit: (pin: string) => void
                 pressedScale={0.9}
                 style={styles.keyWrap}
                 accessibilityRole="button"
-                accessibilityLabel={k === 'del' ? 'Delete' : ok ? 'Enter' : k}
+                accessibilityLabel={k === 'del' ? t('Delete') : ok ? t('Enter') : k}
               >
                 <View style={[styles.key, ok && { backgroundColor: accent }, (k === 'del' || ok) && styles.keyAlt]}>
                   {k === 'del' ? (

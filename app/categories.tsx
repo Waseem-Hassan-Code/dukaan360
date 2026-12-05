@@ -8,6 +8,7 @@ import { useDb, useQuery } from '@/db/hooks';
 import { CATEGORY_COLORS, createCategory, deleteCategory, listCategories, updateCategory } from '@/db/categories';
 import type { Category } from '@/db/types';
 import { Guard } from '@/components/staff/Guard';
+import { t, tn } from '@/i18n';
 
 function CategoriesInner() {
   const db = useDb();
@@ -27,7 +28,7 @@ function CategoriesInner() {
   };
 
   const save = async () => {
-    if (!name.trim()) return setError('Enter a name');
+    if (!name.trim()) return setError(t('Enter a name'));
     if (editing === 'new') await createCategory(db, name, color);
     else if (editing) await updateCategory(db, editing.id, { name, color });
     setEditing(null);
@@ -37,9 +38,9 @@ function CategoriesInner() {
     if (!editing || editing === 'new') return;
     const c = editing;
     const ok = await confirm({
-      title: `Delete ${c.name}?`,
-      message: 'Its products stay, without a category.',
-      confirmLabel: 'Delete',
+      title: t('Delete {name}?', { name: c.name }),
+      message: t('Its products stay, without a category.'),
+      confirmLabel: t('Delete'),
       tone: 'danger',
       icon: 'trash-can-outline',
     });
@@ -52,19 +53,19 @@ function CategoriesInner() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Backdrop />
       <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + 110 }]}>
-        <Header title="Categories" subtitle="Colours show on product tiles" back />
+        <Header title={t('Categories')} subtitle={t('Colours show on product tiles')} back />
         {categories && categories.length === 0 ? (
-          <EmptyState icon="shape-outline" title="No categories" message="Group products like Drinks, Snacks or Hardware." />
+          <EmptyState icon="shape-outline" title={t('No categories')} message={t('Group products like Drinks, Snacks or Hardware.')} />
         ) : null}
         {categories?.map((c, i) => (
           <Animated.View key={c.id} entering={enterItem(i)} layout={layoutTransition}>
-            <PressableScale onPress={() => open(c)} pressedScale={0.98} accessibilityLabel={`Edit ${c.name}`}>
+            <PressableScale onPress={() => open(c)} pressedScale={0.98} accessibilityLabel={t('Edit {name}', { name: c.name })}>
               <Row style={styles.row}>
                 <View style={[styles.swatch, { backgroundColor: c.color }]} />
                 <View style={{ flex: 1 }}>
                   <Text variant="bodyStrong">{c.name}</Text>
                   <Text variant="caption" tone="muted">
-                    {c.productCount ?? 0} product{c.productCount === 1 ? '' : 's'}
+                    {tn('{count} product', '{count} products', c.productCount ?? 0)}
                   </Text>
                 </View>
                 <Icon name="pencil-outline" color={colors.faint} />
@@ -74,27 +75,27 @@ function CategoriesInner() {
         ))}
       </ScrollView>
       <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
-        <ClayButton label="New category" icon="plus" size="lg" onPress={() => open('new')} full />
+        <ClayButton label={t('New category')} icon="plus" size="lg" onPress={() => open('new')} full />
       </View>
 
       <Sheet
         visible={editing != null}
         onClose={() => setEditing(null)}
-        title={editing === 'new' ? 'New category' : 'Edit category'}
+        title={editing === 'new' ? t('New category') : t('Edit category')}
         footer={
           <Row>
-            {editing && editing !== 'new' ? <ClayButton label="Delete" variant="neutral" icon="trash-can-outline" onPress={remove} /> : null}
-            <ClayButton label="Save" icon="check" onPress={save} style={{ flex: 1 }} full />
+            {editing && editing !== 'new' ? <ClayButton label={t('Delete')} variant="neutral" icon="trash-can-outline" onPress={remove} /> : null}
+            <ClayButton label={t('Save')} icon="check" onPress={save} style={{ flex: 1 }} full />
           </Row>
         }
       >
-        <Field label="Name" value={name} onChangeText={(t) => { setName(t); setError(null); }} error={error} autoFocus />
+        <Field label={t('Name')} value={name} onChangeText={(text) => { setName(text); setError(null); }} error={error} autoFocus />
         <Text variant="label" tone="soft">
-          Colour
+          {t('Colour')}
         </Text>
         <Row style={{ flexWrap: 'wrap', gap: space.md }}>
           {CATEGORY_COLORS.map((c) => (
-            <PressableScale key={c} onPress={() => setColor(c)} haptic pressedScale={0.88} accessibilityLabel={`Colour ${c}`} accessibilityState={{ selected: color === c }}>
+            <PressableScale key={c} onPress={() => setColor(c)} haptic pressedScale={0.88} accessibilityLabel={t('Colour {c}', { c })} accessibilityState={{ selected: color === c }}>
               <View style={[styles.colorDot, { backgroundColor: c }, color === c && styles.colorSelected]}>
                 {color === c ? <Icon name="check" size={20} color={colors.white} /> : null}
               </View>
@@ -140,7 +141,7 @@ const styles = StyleSheet.create({
 
 export default function Categories() {
   return (
-    <Guard perm="productsEdit" title="Categories">
+    <Guard perm="productsEdit" title={t('Categories')}>
       <CategoriesInner />
     </Guard>
   );

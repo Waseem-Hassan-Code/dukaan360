@@ -15,6 +15,7 @@ import { errorFeedback, successFeedback } from '@/state/feedback';
 import { formatMoney, moneyToInput, parseMoney } from '@/lib/money';
 import { Guard } from '@/components/staff/Guard';
 import { useStaff } from '@/state/staff';
+import { t } from '@/i18n';
 
 function PaymentScreenInner() {
   const staff = useStaff();
@@ -52,18 +53,18 @@ function PaymentScreenInner() {
     }
     if (!(value > 0)) {
       errorFeedback();
-      setError('Enter the amount');
+      setError(t('Enter the amount'));
       return;
     }
-    if (direction === 'out' && !(await staff.allow('payOut', `Pay ${formatMoney(value, money)} to ${party.name}`))) return;
+    if (direction === 'out' && !(await staff.allow('payOut', t('Pay {money} to {name}', { money: formatMoney(value, money), name: party.name })))) return;
     setSaving(true);
     try {
       await recordPayment(db, { partyId: party.id, direction, amount: value, method, note });
       successFeedback();
-      toast.show(direction === 'in' ? `Received ${formatMoney(value, money)} from ${party.name}` : `Paid ${formatMoney(value, money)} to ${party.name}`);
+      toast.show(direction === 'in' ? t('Received {money} from {name}', { money: formatMoney(value, money), name: party.name }) : t('Paid {money} to {name}', { money: formatMoney(value, money), name: party.name }));
       router.back();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save');
+      setError(e instanceof Error ? t(e.message) : t('Could not save'));
       setSaving(false);
     }
   };
@@ -78,13 +79,13 @@ function PaymentScreenInner() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Header title={direction === 'in' ? 'Payment received' : 'Payment made'} subtitle="Money that is not part of a new bill" back />
+        <Header title={direction === 'in' ? t('Payment received') : t('Payment made')} subtitle={t('Money that is not part of a new bill')} back />
 
         <Animated.View entering={enterItem(0)}>
           <Segmented<PaymentDirection>
             options={[
-              { value: 'in', label: 'I received', icon: 'arrow-bottom-left' },
-              { value: 'out', label: 'I paid', icon: 'arrow-top-right' },
+              { value: 'in', label: t('I received'), icon: 'arrow-bottom-left' },
+              { value: 'out', label: t('I paid'), icon: 'arrow-top-right' },
             ]}
             value={direction}
             onChange={setDirection}
@@ -93,7 +94,7 @@ function PaymentScreenInner() {
         </Animated.View>
 
         <Animated.View entering={enterItem(1)}>
-          <PressableScale onPress={() => setPicking(true)} pressedScale={0.98} haptic accessibilityLabel="Choose account">
+          <PressableScale onPress={() => setPicking(true)} pressedScale={0.98} haptic accessibilityLabel={t('Choose account')}>
             <Clay rounded="xl">
               {party ? (
                 <Row gap={space.md}>
@@ -101,7 +102,7 @@ function PaymentScreenInner() {
                   <View style={{ flex: 1 }}>
                     <Text variant="bodyStrong">{party.name}</Text>
                     <Text variant="caption" tone="muted">
-                      Current balance · tap to change
+                      {t('Current balance · tap to change')}
                     </Text>
                   </View>
                   <BalanceText balance={party.balance} money={money} />
@@ -110,7 +111,7 @@ function PaymentScreenInner() {
                 <Row gap={space.md}>
                   <Icon name="account-search-outline" size={28} color={colors.muted} />
                   <Text variant="bodyStrong" tone="muted" style={{ flex: 1 }}>
-                    Choose who {direction === 'in' ? 'paid you' : 'you paid'}
+                    {t('Choose who')}{' '}{direction === 'in' ? t('paid you') : t('you paid')}
                   </Text>
                   <Icon name="chevron-right" color={colors.faint} />
                 </Row>
@@ -121,10 +122,10 @@ function PaymentScreenInner() {
 
         <Animated.View entering={enterItem(2)} style={{ gap: space.md }}>
           <Field
-            label="Amount"
+            label={t('Amount')}
             value={amount}
-            onChangeText={(t) => {
-              setAmount(t);
+            onChangeText={(text) => {
+              setAmount(text);
               setError(null);
             }}
             keyboardType="decimal-pad"
@@ -137,7 +138,7 @@ function PaymentScreenInner() {
           {settleAmount > 0 ? (
             <Row style={{ flexWrap: 'wrap' }}>
               <ClayButton
-                label={`Full balance ${formatMoney(settleAmount, money)}`}
+                label={t('Full balance {money}', { money: formatMoney(settleAmount, money) })}
                 size="sm"
                 variant="neutral"
                 onPress={() => setAmount(moneyToInput(settleAmount, settings.decimals))}
@@ -145,11 +146,11 @@ function PaymentScreenInner() {
             </Row>
           ) : null}
           <PaymentMethodPicker value={method} onChange={setMethod} accent={accent} />
-          <Field label="Note (optional)" value={note} onChangeText={setNote} placeholder="e.g. JazzCash ref, cheque no." />
+          <Field label={t('Note (optional)')} value={note} onChangeText={setNote} placeholder={t('e.g. JazzCash ref, cheque no.')} />
           {party && value > 0 ? (
             <Clay rounded="lg" color={colors.surfaceAlt} style={styles.after}>
               <Text variant="label" tone="soft">
-                Balance after this
+                {t('Balance after this')}
               </Text>
               <BalanceText balance={after} money={money} />
             </Clay>
@@ -158,7 +159,7 @@ function PaymentScreenInner() {
       </ScrollView>
       <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
         <ClayButton
-          label={party ? 'Save payment' : 'Choose account'}
+          label={party ? t('Save payment') : t('Choose account')}
           icon={party ? 'check' : 'account-search-outline'}
           size="lg"
           variant={direction === 'in' ? 'success' : 'danger'}
@@ -176,7 +177,7 @@ function PaymentScreenInner() {
         }}
         kind={direction === 'in' ? 'customer' : 'supplier'}
         money={money}
-        title={direction === 'in' ? 'Who paid you?' : 'Whom did you pay?'}
+        title={direction === 'in' ? t('Who paid you?') : t('Whom did you pay?')}
       />
     </KeyboardAvoidingView>
   );
@@ -201,7 +202,7 @@ const styles = StyleSheet.create({
 
 export default function PaymentScreen() {
   return (
-    <Guard perm="receivePayment" title="Payment">
+    <Guard perm="receivePayment" title={t('Payment')}>
       <PaymentScreenInner />
     </Guard>
   );

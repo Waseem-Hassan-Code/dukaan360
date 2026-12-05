@@ -1,7 +1,7 @@
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
-import { colors, enterItem, enterUp, radius, space } from '@/theme';
+import { colors, enterItem, enterUp, radius, space, isDark } from '@/theme';
 import {
   AnimatedNumber,
   Badge,
@@ -37,6 +37,7 @@ import { formatTime, greeting, startOfDay } from '@/lib/dates';
 import { PAYMENT_LABELS } from '@/lib/receiptHtml';
 import { useStaff } from '@/state/staff';
 import type { Permission } from '@/lib/permissions';
+import { t, tn } from '@/i18n';
 
 type Action = { icon: IconName; label: string; color: string; soft: string; onPress: () => void; perm?: Permission };
 
@@ -73,21 +74,21 @@ export default function Dashboard() {
   const actions: Action[] = [
     {
       icon: 'cash-register',
-      label: 'New sale',
+      label: t('New sale'),
       color: colors.primary,
       soft: colors.primarySoft,
       onPress: () => router.navigate('/sell'),
     },
     {
       icon: 'barcode-scan',
-      label: 'Scan & sell',
+      label: t('Scan & sell'),
       color: colors.sky,
       soft: colors.skySoft,
       onPress: () => router.push({ pathname: '/scanner', params: { mode: 'sell' } }),
     },
     {
       icon: 'truck-delivery-outline',
-      label: 'New purchase',
+      label: t('New purchase'),
       perm: 'purchases',
       color: colors.teal,
       soft: colors.tealSoft,
@@ -95,28 +96,28 @@ export default function Dashboard() {
     },
     {
       icon: 'cash-sync',
-      label: 'Payment',
+      label: t('Payment'),
       color: colors.success,
       soft: colors.successSoft,
       onPress: () => router.push('/payment'),
     },
     {
       icon: 'clipboard-list-outline',
-      label: 'Orders & quotes',
+      label: t('Orders & quotes'),
       color: colors.warning,
       soft: colors.warningSoft,
       onPress: () => router.push('/orders'),
     },
     {
       icon: 'keyboard-return',
-      label: 'Return',
+      label: t('Return'),
       color: colors.plum,
       soft: colors.plumSoft,
       onPress: () => router.push({ pathname: '/return/new', params: { side: 'sale' } }),
     },
     {
       icon: 'chart-box-outline',
-      label: 'Reports',
+      label: t('Reports'),
       perm: 'reports',
       color: colors.teal,
       soft: colors.tealSoft,
@@ -124,7 +125,7 @@ export default function Dashboard() {
     },
     {
       icon: 'wallet-outline',
-      label: 'Expenses',
+      label: t('Expenses'),
       perm: 'expenses',
       color: colors.warning,
       soft: colors.warningSoft,
@@ -147,18 +148,18 @@ export default function Dashboard() {
             {settings.businessType ? ` · ${businessTagline(settings.businessType, settings.brands)}` : ''}
           </Text>
           <Text variant="title" numberOfLines={1}>
-            {settings.businessName || 'Dukaan360'}
+            {settings.businessName || t('Dukaan360')}
           </Text>
         </View>
         <IconButton
           icon="barcode-scan"
-          accessibilityLabel="Look up a product by barcode"
+          accessibilityLabel={t('Look up a product by barcode')}
           onPress={() => router.push({ pathname: '/scanner', params: { mode: 'find' } })}
         />
         {staff.enabled ? (
-          <IconButton icon="account-lock-outline" accessibilityLabel={`Lock the app${staff.current ? `, signed in as ${staff.current.name}` : ''}`} onPress={staff.lock} />
+          <IconButton icon="account-lock-outline" accessibilityLabel={staff.current ? t('Lock the app, signed in as {name}', { name: staff.current.name }) : t('Lock the app')} onPress={staff.lock} />
         ) : null}
-        {staff.can('settings') ? <IconButton icon="cog-outline" accessibilityLabel="Settings" onPress={() => router.push('/settings')} /> : null}
+        {staff.can('settings') ? <IconButton icon="cog-outline" accessibilityLabel={t('Settings')} onPress={() => router.push('/settings')} /> : null}
       </Animated.View>
 
       <View style={[wide && { flexDirection: 'row', gap: space.lg, alignItems: 'flex-start' }]}>
@@ -167,13 +168,13 @@ export default function Dashboard() {
             <ClayTint color={colors.primary} rounded="xl" style={styles.hero}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <Text variant="label" color="rgba(255,255,255,0.85)">
-                  Today's sales
+                  {t('Today\'s sales')}
                 </Text>
                 {s && s.wholesaleRevenue > 0 ? (
                   <View style={styles.heroPill}>
                     <Icon name="truck-outline" size={13} color={colors.white} />
                     <Text variant="caption" color={colors.white}>
-                      {formatMoney(s.wholesaleRevenue, money, { compact: true })} wholesale
+                      {t('{money} wholesale', { money: formatMoney(s.wholesaleRevenue, money, { compact: true }) })}
                     </Text>
                   </View>
                 ) : null}
@@ -181,9 +182,9 @@ export default function Dashboard() {
               <AnimatedNumber value={s?.revenue ?? 0} format={fmt} variant="amountLarge" color={colors.white} numberOfLines={1} adjustsFontSizeToFit />
               <View style={styles.heroStats}>
                 {[
-                  { label: 'Sales', value: s?.salesCount ?? 0, f: (v: number) => String(v) },
-                  { label: 'Avg. sale', value: s?.avgTicket ?? 0, f: (v: number) => formatMoney(v, money, { compact: true }) },
-                  { label: 'Profit', value: s?.profit ?? 0, f: (v: number) => formatMoney(v, money, { compact: true }) },
+                  { label: t('Sales'), value: s?.salesCount ?? 0, f: (v: number) => String(v) },
+                  { label: t('Avg. sale'), value: s?.avgTicket ?? 0, f: (v: number) => formatMoney(v, money, { compact: true }) },
+                  { label: t('Profit'), value: s?.profit ?? 0, f: (v: number) => formatMoney(v, money, { compact: true }) },
                 ]
                   .filter((x) => x.label !== 'Profit' || staff.can('viewCost'))
                   .map((x) => (
@@ -200,14 +201,14 @@ export default function Dashboard() {
 
           {!settings.businessType ? (
             <Animated.View entering={enterItem(1)}>
-              <PressableScale onPress={() => setTypeOpen(true)} haptic accessibilityLabel="Tell us your type of business">
+              <PressableScale onPress={() => setTypeOpen(true)} haptic accessibilityLabel={t('Tell us your type of business')}>
                 <Clay rounded="xl" color="rgba(47, 125, 116, 0.12)">
                   <Row gap={space.md}>
                     <IconBlob name="store-cog-outline" color={colors.teal} soft={colors.tealSoft} size={44} />
                     <View style={{ flex: 1 }}>
-                      <Text variant="bodyStrong">Shop, wholesaler or distributor?</Text>
+                      <Text variant="bodyStrong">{t('Shop, wholesaler or distributor?')}</Text>
                       <Text variant="caption" tone="muted">
-                        Tell us once so prices and wording fit your business.
+                        {t('Tell us once so prices and wording fit your business.')}
                       </Text>
                     </View>
                     <Icon name="chevron-right" color={colors.faint} />
@@ -219,12 +220,12 @@ export default function Dashboard() {
 
           <Animated.View entering={enterItem(1)}>
             <Row gap={space.md}>
-              <PressableScale style={{ flex: 1 }} onPress={() => router.navigate('/parties')} accessibilityLabel="Money to receive">
+              <PressableScale style={{ flex: 1 }} onPress={() => router.navigate('/parties')} accessibilityLabel={t('Money to receive')}>
                 <Clay rounded="lg" style={styles.balance}>
                   <Row gap={6}>
                     <Icon name="arrow-bottom-left" size={18} color={colors.success} />
                     <Text variant="label" tone="muted">
-                      To receive
+                      {t('To receive')}
                     </Text>
                   </Row>
                   <AnimatedNumber
@@ -235,16 +236,16 @@ export default function Dashboard() {
                     numberOfLines={1}
                   />
                   <Text variant="caption" tone="faint">
-                    In today {formatMoney(data?.flow.received ?? 0, money, { compact: true })}
+                    {t('In today {money}', { money: formatMoney(data?.flow.received ?? 0, money, { compact: true }) })}
                   </Text>
                 </Clay>
               </PressableScale>
-              <PressableScale style={{ flex: 1 }} onPress={() => router.navigate('/parties')} accessibilityLabel="Money to pay">
+              <PressableScale style={{ flex: 1 }} onPress={() => router.navigate('/parties')} accessibilityLabel={t('Money to pay')}>
                 <Clay rounded="lg" style={styles.balance}>
                   <Row gap={6}>
                     <Icon name="arrow-top-right" size={18} color={colors.danger} />
                     <Text variant="label" tone="muted">
-                      To pay
+                      {t('To pay')}
                     </Text>
                   </Row>
                   <AnimatedNumber
@@ -255,7 +256,7 @@ export default function Dashboard() {
                     numberOfLines={1}
                   />
                   <Text variant="caption" tone="faint">
-                    Out today {formatMoney(data?.flow.paidOut ?? 0, money, { compact: true })}
+                    {t('Out today {money}', { money: formatMoney(data?.flow.paidOut ?? 0, money, { compact: true }) })}
                   </Text>
                 </Clay>
               </PressableScale>
@@ -264,17 +265,17 @@ export default function Dashboard() {
 
           {data && data.orders.openOrders > 0 ? (
             <Animated.View entering={enterItem(2)}>
-              <PressableScale onPress={() => router.push('/orders')} accessibilityLabel="Open orders" haptic>
+              <PressableScale onPress={() => router.push('/orders')} accessibilityLabel={t('Open orders')} haptic>
                 <Clay rounded="xl" color="rgba(201, 134, 28, 0.12)">
                   <Row gap={space.md}>
                     <IconBlob name="truck-delivery-outline" color={colors.warning} soft={colors.warningSoft} size={44} />
                     <View style={{ flex: 1 }}>
                       <Text variant="bodyStrong">
-                        {data.orders.openOrders} order{data.orders.openOrders === 1 ? '' : 's'} to deliver
+                        {tn('{count} order to deliver', '{count} orders to deliver', data.orders.openOrders)}
                       </Text>
                       <Text variant="caption" tone="muted">
                         {formatMoney(data.orders.openOrderValue, money)}
-                        {data.orders.dueToday > 0 ? ` · ${data.orders.dueToday} due today or late` : ''}
+                        {data.orders.dueToday > 0 ? t(' · {dueToday} due today or late', { dueToday: data.orders.dueToday }) : ''}
                       </Text>
                     </View>
                     <Icon name="chevron-right" color={colors.faint} />
@@ -286,7 +287,7 @@ export default function Dashboard() {
 
           {settings.shiftsEnabled && data ? (
             <Animated.View entering={enterItem(1)}>
-              <PressableScale onPress={() => router.push('/drawer')} accessibilityLabel="Cash drawer">
+              <PressableScale onPress={() => router.push('/drawer')} accessibilityLabel={t('Cash drawer')}>
                 <Clay rounded="xl" style={styles.drawer}>
                   <IconBlob
                     name={data.drawer ? 'cash-register' : 'cash-lock'}
@@ -296,9 +297,9 @@ export default function Dashboard() {
                   />
                   <View style={{ flex: 1 }}>
                     <Text variant="caption" tone="muted">
-                      {data.drawer ? `Cash drawer · ${data.drawer.shift.number}` : 'Cash drawer closed'}
+                      {data.drawer ? t('Cash drawer · {number}', { number: data.drawer.shift.number }) : t('Cash drawer closed')}
                     </Text>
-                    <Text variant="bodyStrong">{data.drawer ? `${fmt(data.drawer.expectedCash)} expected` : 'Open a shift to start counting'}</Text>
+                    <Text variant="bodyStrong">{data.drawer ? t('{fmt} expected', { fmt: fmt(data.drawer.expectedCash) }) : t('Open a shift to start counting')}</Text>
                   </View>
                   <Icon name="chevron-right" color={colors.faint} />
                 </Clay>
@@ -308,13 +309,13 @@ export default function Dashboard() {
 
           {backupStale ? (
             <Animated.View entering={enterItem(1)}>
-              <PressableScale onPress={() => router.push('/export')} accessibilityLabel="Back up your data">
+              <PressableScale onPress={() => router.push('/export')} accessibilityLabel={t('Back up your data')}>
                 <Clay rounded="xl" color={colors.warningSoft} style={styles.drawer}>
-                  <IconBlob name="cloud-alert" color={colors.warning} soft="rgba(255,255,255,0.6)" size={44} />
+                  <IconBlob name="cloud-alert" color={colors.warning} soft={isDark ? colors.surface : 'rgba(255,255,255,0.6)'} size={44} />
                   <View style={{ flex: 1 }}>
-                    <Text variant="bodyStrong">Back up your data</Text>
+                    <Text variant="bodyStrong">{t('Back up your data')}</Text>
                     <Text variant="caption" tone="muted">
-                      {settings.lastBackupAt ? 'Last backup was more than a week ago.' : 'Your data is only on this phone. Save a copy.'}
+                      {settings.lastBackupAt ? t('Last backup was more than a week ago.') : t('Your data is only on this phone. Save a copy.')}
                     </Text>
                   </View>
                   <Icon name="chevron-right" color={colors.faint} />
@@ -349,15 +350,15 @@ export default function Dashboard() {
 
         <View style={[{ gap: space.lg }, wide && { flex: 1 }]}>
           <SectionTitle
-            title="Stock alerts"
-            action={data && data.alerts.lowCount + data.alerts.outCount > 0 ? 'View all' : undefined}
+            title={t('Stock alerts')}
+            action={data && data.alerts.lowCount + data.alerts.outCount > 0 ? t('View all') : undefined}
             onAction={() => router.navigate({ pathname: '/products', params: { stock: 'low' } })}
           />
           <Animated.View entering={enterItem(6)}>
             <Clay rounded="xl" style={{ gap: 2 }}>
               {data && data.expiry.expired + data.expiry.soon > 0 ? (
                 <>
-                  <PressableScale onPress={() => router.push('/expiry')} pressedScale={0.98} accessibilityLabel="Open expiry alerts">
+                  <PressableScale onPress={() => router.push('/expiry')} pressedScale={0.98} accessibilityLabel={t('Open expiry alerts')}>
                     <Row style={{ paddingVertical: 4 }}>
                       <IconBlob
                         name="calendar-clock"
@@ -368,13 +369,13 @@ export default function Dashboard() {
                       <View style={{ flex: 1 }}>
                         <Text variant="bodyStrong">
                           {data.expiry.expired
-                            ? `${data.expiry.expired} batch${data.expiry.expired === 1 ? '' : 'es'} expired`
-                            : `${data.expiry.soon} batch${data.expiry.soon === 1 ? '' : 'es'} expiring soon`}
+                            ? tn('{count} batch expired', '{count} batches expired', data.expiry.expired)
+                            : tn('{count} batch expiring soon', '{count} batches expiring soon', data.expiry.soon)}
                         </Text>
                         <Text variant="caption" tone="muted">
                           {data.expiry.expired && data.expiry.soon
-                            ? `${data.expiry.soon} more within ${settings.expiryAlertDays} days`
-                            : `Worth ${formatMoney(data.expiry.expiredValue + data.expiry.soonValue, money, { compact: true })} at cost`}
+                            ? t('{soon} more within {expiryAlertDays} days', { soon: data.expiry.soon, expiryAlertDays: settings.expiryAlertDays })
+                            : t('Worth {money} at cost', { money: formatMoney(data.expiry.expiredValue + data.expiry.soonValue, money, { compact: true }) })}
                         </Text>
                       </View>
                       <Icon name="chevron-right" color={colors.faint} />
@@ -387,7 +388,7 @@ export default function Dashboard() {
                 <Row>
                   <IconBlob name="check-decagram" color={colors.success} soft={colors.successSoft} size={40} />
                   <Text variant="body" tone="soft" style={{ flex: 1 }}>
-                    All products are well stocked.
+                    {t('All products are well stocked.')}
                   </Text>
                 </Row>
               ) : null}
@@ -401,11 +402,11 @@ export default function Dashboard() {
                           {p.name}
                         </Text>
                         <Text variant="caption" tone="muted">
-                          Reorder at {formatQty(p.reorderLevel)} {p.unit}
+                          {t('Reorder at {qty} {unit}', { qty: formatQty(p.reorderLevel), unit: p.unit })}
                         </Text>
                       </View>
                       <Badge
-                        label={p.stockQty <= 0 ? 'Out' : `${formatQty(p.stockQty)} left`}
+                        label={p.stockQty <= 0 ? t('Out') : t('{qty} left', { qty: formatQty(p.stockQty) })}
                         tone={p.stockQty <= 0 ? 'danger' : 'warning'}
                       />
                     </Row>
@@ -417,23 +418,23 @@ export default function Dashboard() {
 
           {data && data.top.length > 0 ? (
             <>
-              <SectionTitle title="Top sellers today" />
+              <SectionTitle title={t('Top sellers today')} />
               <Clay rounded="xl" style={{ gap: space.sm }}>
-                {data.top.map((t, i) => {
+                {data.top.map((item, i) => {
                   const max = data.top[0].revenue || 1;
                   return (
-                    <View key={`${t.productId}-${t.name}`} style={{ gap: 4 }}>
+                    <View key={`${item.productId}-${item.name}`} style={{ gap: 4 }}>
                       <Row>
                         <Text variant="label" style={{ flex: 1 }} numberOfLines={1}>
-                          {i + 1}. {t.name}
+                          {i + 1}. {item.name}
                         </Text>
                         <Text variant="label" tone="muted">
-                          {formatQty(t.qty)} sold
+                          {t('{qty} sold', { qty: formatQty(item.qty) })}
                         </Text>
-                        <Text variant="label">{formatMoney(t.revenue, money, { compact: true })}</Text>
+                        <Text variant="label">{formatMoney(item.revenue, money, { compact: true })}</Text>
                       </Row>
                       <View style={styles.meterTrack}>
-                        <View style={[styles.meterFill, { width: `${Math.max(4, (t.revenue / max) * 100)}%` }]} />
+                        <View style={[styles.meterFill, { width: `${Math.max(4, (item.revenue / max) * 100)}%` }]} />
                       </View>
                     </View>
                   );
@@ -442,10 +443,10 @@ export default function Dashboard() {
             </>
           ) : null}
 
-          <SectionTitle title="Recent sales" action={data?.recent.length ? 'All sales' : undefined} onAction={() => router.navigate('/sales')} />
+          <SectionTitle title={t('Recent sales')} action={data?.recent.length ? t('All sales') : undefined} onAction={() => router.navigate('/sales')} />
           {data && data.recent.length === 0 ? (
             <Clay rounded="xl">
-              <EmptyState icon="receipt-text-outline" title="No sales yet" message="Your first sale will show up here." />
+              <EmptyState icon="receipt-text-outline" title={t('No sales yet')} message={t('Your first sale will show up here.')} />
             </Clay>
           ) : (
             <Clay rounded="xl" style={{ gap: 2 }}>
@@ -463,7 +464,7 @@ export default function Dashboard() {
                       <View style={{ flex: 1 }}>
                         <Text variant="bodyStrong">{sale.number}</Text>
                         <Text variant="caption" tone="muted">
-                          {[formatTime(sale.createdAt, locale), sale.partyName, PAYMENT_LABELS[sale.paymentMethod], `${formatQty(sale.itemCount)} items`]
+                          {[formatTime(sale.createdAt, locale), sale.partyName, t(PAYMENT_LABELS[sale.paymentMethod]), tn('{count} item', '{count} items', sale.itemCount, { count: formatQty(sale.itemCount) })]
                             .filter(Boolean)
                             .join(' · ')}
                         </Text>

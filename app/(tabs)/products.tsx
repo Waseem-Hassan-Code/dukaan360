@@ -29,12 +29,13 @@ import { formatPackQty } from '@/lib/packs';
 import type { Product } from '@/db/types';
 import { useSettings } from '@/state/settings';
 import { formatMoney, formatQty, type MoneyFormat } from '@/lib/money';
+import { t, tn } from '@/i18n';
 
 function StockBadge({ p }: { p: Product }) {
-  if (!p.trackStock) return <Badge label="Not tracked" />;
-  if (p.stockQty <= 0) return <Badge label="Out of stock" tone="danger" />;
+  if (!p.trackStock) return <Badge label={t('Not tracked')} />;
+  if (p.stockQty <= 0) return <Badge label={t('Out of stock')} tone="danger" />;
   const qty = formatPackQty(p.stockQty, p.unit, p.packs, formatQty);
-  if (p.stockQty <= p.reorderLevel) return <Badge label={`Low · ${qty}`} tone="warning" />;
+  if (p.stockQty <= p.reorderLevel) return <Badge label={t('Low · {qty}', { qty })} tone="warning" />;
   return <Badge label={qty} tone="success" />;
 }
 
@@ -56,7 +57,7 @@ function ProductRow({ p, money, index }: { p: Product; money: MoneyFormat; index
               {p.name}
             </Text>
             <Text variant="caption" tone="muted" numberOfLines={1}>
-              {[p.categoryName, p.barcode ?? p.sku].filter(Boolean).join(' · ') || 'No barcode'}
+              {[p.categoryName, p.barcode ?? p.sku].filter(Boolean).join(' · ') || t('No barcode')}
             </Text>
             <StockBadge p={p} />
           </View>
@@ -102,30 +103,30 @@ export default function Products() {
     <View style={{ gap: space.md }}>
       <View style={{ paddingHorizontal: space.lg }}>
         <Header
-          title="Products"
-          subtitle={products ? `${products.length} item${products.length === 1 ? '' : 's'}` : ' '}
+          title={t('Products')}
+          subtitle={products ? tn('{count} item', '{count} items', products.length) : ' '}
           right={
             <Row>
               <IconButton
                 icon="truck-delivery-outline"
                 tint={colors.teal}
-                accessibilityLabel="Receive stock from a supplier"
+                accessibilityLabel={t('Receive stock from a supplier')}
                 onPress={() => router.push('/purchase/new')}
               />
-              <IconButton icon="shape-outline" accessibilityLabel="Categories" onPress={() => router.push('/categories')} />
+              <IconButton icon="shape-outline" accessibilityLabel={t('Categories')} onPress={() => router.push('/categories')} />
               <IconButton
                 icon="barcode-scan"
-                accessibilityLabel="Find product by barcode"
+                accessibilityLabel={t('Find product by barcode')}
                 onPress={() => router.push({ pathname: '/scanner', params: { mode: 'find' } })}
               />
             </Row>
           }
         />
         <Row style={{ marginBottom: space.md }}>
-          <ClayButton label="Count" icon="clipboard-check-outline" variant="neutral" size="sm" onPress={() => router.push('/counts')} style={{ flex: 1 }} full />
-          <ClayButton label="Labels" icon="tag-multiple-outline" variant="neutral" size="sm" onPress={() => router.push('/labels')} style={{ flex: 1 }} full />
+          <ClayButton label={t('Count')} icon="clipboard-check-outline" variant="neutral" size="sm" onPress={() => router.push('/counts')} style={{ flex: 1 }} full />
+          <ClayButton label={t('Labels')} icon="tag-multiple-outline" variant="neutral" size="sm" onPress={() => router.push('/labels')} style={{ flex: 1 }} full />
           <ClayButton
-            label={expiring ? `Expiry (${expiring})` : 'Expiry'}
+            label={expiring ? t('Expiry ({expiring})', { expiring }) : t('Expiry')}
             icon="calendar-clock"
             variant={expiry?.expired ? 'danger' : 'neutral'}
             size="sm"
@@ -134,12 +135,12 @@ export default function Products() {
             full
           />
         </Row>
-        <Field value={search} onChangeText={setSearch} placeholder="Search name, SKU or barcode" icon="magnify" autoCorrect={false} />
+        <Field value={search} onChangeText={setSearch} placeholder={t('Search name, SKU or barcode')} icon="magnify" autoCorrect={false} />
       </View>
       <ChipRow>
-        <Chip label="All" selected={stock === 'all'} onPress={() => setStock('all')} />
-        <Chip label="Low stock" icon="alert-outline" selected={stock === 'low'} onPress={() => setStock('low')} color={colors.warning} />
-        <Chip label="Out of stock" icon="close-circle-outline" selected={stock === 'out'} onPress={() => setStock('out')} color={colors.danger} />
+        <Chip label={t('All')} selected={stock === 'all'} onPress={() => setStock('all')} />
+        <Chip label={t('Low stock')} icon="alert-outline" selected={stock === 'low'} onPress={() => setStock('low')} color={colors.warning} />
+        <Chip label={t('Out of stock')} icon="close-circle-outline" selected={stock === 'out'} onPress={() => setStock('out')} color={colors.danger} />
         {categories?.map((c) => (
           <Chip
             key={c.id}
@@ -173,9 +174,9 @@ export default function Products() {
           products ? (
             <EmptyState
               icon="package-variant"
-              title={search || stock !== 'all' || categoryId ? 'Nothing here' : 'No products yet'}
-              message={search || stock !== 'all' || categoryId ? 'Try a different search or filter.' : 'Add your first product, or scan its barcode.'}
-              action={search || stock !== 'all' || categoryId ? undefined : 'Add product'}
+              title={search || stock !== 'all' || categoryId ? t('Nothing here') : t('No products yet')}
+              message={search || stock !== 'all' || categoryId ? t('Try a different search or filter.') : t('Add your first product, or scan its barcode.')}
+              action={search || stock !== 'all' || categoryId ? undefined : t('Add product')}
               onAction={() => router.push({ pathname: '/product/[id]', params: { id: 'new' } })}
             />
           ) : null
@@ -185,7 +186,7 @@ export default function Products() {
         <PressableScale
           haptic
           pressedScale={0.9}
-          accessibilityLabel="Add product"
+          accessibilityLabel={t('Add product')}
           onPress={() => router.push({ pathname: '/product/[id]', params: { id: 'new' } })}
         >
           <ClayTint color={colors.primary} rounded="lg" style={styles.fabFace}>

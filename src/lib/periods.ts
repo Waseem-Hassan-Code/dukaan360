@@ -1,4 +1,5 @@
 import { addDays, dayKey, startOfDay } from './dates';
+import { t } from '../i18n/core';
 
 export type PeriodId = 'today' | 'yesterday' | 'week' | 'last7' | 'month' | 'lastMonth' | 'last30' | 'year' | 'custom';
 
@@ -27,9 +28,9 @@ function fmtRange(from: Date, toExclusive: Date, locale?: string): string {
   const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' };
   try {
     const f = new Intl.DateTimeFormat(locale, opts);
-    return dayKey(from) === dayKey(last) ? f.format(from) : `${f.format(from)} to ${f.format(last)}`;
+    return dayKey(from) === dayKey(last) ? f.format(from) : t('{from} to {to}', { from: f.format(from), to: f.format(last) });
   } catch {
-    return `${dayKey(from)} to ${dayKey(last)}`;
+    return t('{from} to {to}', { from: dayKey(from), to: dayKey(last) });
   }
 }
 
@@ -78,7 +79,7 @@ export function periodRange(id: PeriodId, now: Date = new Date(), custom?: { fro
       break;
   }
   const choice = PERIOD_CHOICES.find((c) => c.id === id);
-  return { id, from, to, label: id === 'custom' || !choice ? fmtRange(from, to, locale) : `${choice.label} · ${fmtRange(from, to, locale)}` };
+  return { id, from, to, label: id === 'custom' || !choice ? fmtRange(from, to, locale) : `${t(choice.label)} · ${fmtRange(from, to, locale)}` };
 }
 
 /** Number of calendar days in a period. */

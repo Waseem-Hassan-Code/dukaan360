@@ -2,23 +2,14 @@ import { type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import {
-  claySurface,
-  clayGradient,
-  coloredInnerShadow,
-  coloredOuterShadow,
-  colors,
-  radius,
-  SHEEN,
-  space,
-  type ClayVariant,
-} from '@/theme';
+import { claySurface, clayGradient, coloredInnerShadow, coloredOuterShadow, colors, radius, SHEEN, space, type ClayVariant, sheenStops, wellShadow } from '@/theme';
 import { Text } from './Text';
+import { flipIcon } from '@/i18n';
 
 export type IconName = keyof typeof MaterialCommunityIcons.glyphMap;
 
 export function Icon({ name, size = 22, color = colors.ink }: { name: IconName; size?: number; color?: string }) {
-  return <MaterialCommunityIcons name={name} size={size} color={color} />;
+  return <MaterialCommunityIcons name={flipIcon(name as string) as IconName} size={size} color={color} />;
 }
 
 type ClayProps = ViewProps & {
@@ -31,11 +22,9 @@ type ClayProps = ViewProps & {
 };
 
 /** Light falling on glass: a soft white gradient over the top of a surface. */
-export function Sheen({ rounded = 'lg', strength = 1 }: { rounded?: keyof typeof radius; strength?: number }) {
-  const stops: [string, string, string] =
-    strength === 1
-      ? SHEEN
-      : [`rgba(255,255,255,${0.55 * strength})`, `rgba(255,255,255,${0.12 * strength})`, 'rgba(255,255,255,0)'];
+export function Sheen({ rounded = 'lg', strength = 1, onColor = false }: { rounded?: keyof typeof radius; strength?: number; onColor?: boolean }) {
+  // On a coloured face the sheen keeps its daytime strength in dark mode too.
+  const stops: [string, string, string] = strength === 1 && !onColor ? SHEEN : sheenStops(strength, onColor);
   return (
     <LinearGradient
       pointerEvents="none"
@@ -89,7 +78,7 @@ export function ClayTint({
         style={[StyleSheet.absoluteFill, { borderRadius: radius[rounded] }]}
         pointerEvents="none"
       />
-      <Sheen rounded={rounded} strength={0.55} />
+      <Sheen rounded={rounded} strength={0.55} onColor />
       {/* Inner highlight/shade sits above the gradient so it stays visible. */}
       <View
         pointerEvents="none"
@@ -123,7 +112,7 @@ export function IconBlob({
         backgroundColor: soft ?? colors.primarySoft,
         alignItems: 'center',
         justifyContent: 'center',
-        boxShadow: 'inset -2px -3px 6px rgba(120, 92, 70, 0.10), inset 2px 2px 5px rgba(255, 255, 255, 0.85)',
+        boxShadow: wellShadow(0.1, 0.85),
       }}
     >
       <Icon name={name} size={iconSize ?? size * 0.5} color={color} />

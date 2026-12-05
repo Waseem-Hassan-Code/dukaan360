@@ -16,6 +16,7 @@ import { router } from 'expo-router';
 import { formatDateTime } from '@/lib/dates';
 import { pickTextFile, shareTextFile, stampedName } from '@/lib/files';
 import { Guard } from '@/components/staff/Guard';
+import { t } from '@/i18n';
 
 /** Spreadsheet exports for an accountant, and a full backup file the user keeps. */
 function ExportScreenInner() {
@@ -35,12 +36,12 @@ function ExportScreenInner() {
         ? await exportCsv(db, kind, money.decimals, period.from.toISOString(), period.to.toISOString())
         : await exportCsv(db, kind, money.decimals);
       if (rows === 0) {
-        toast.show(dated ? `No ${title.toLowerCase()} in this period` : `No ${title.toLowerCase()} yet`, 'info');
+        toast.show(dated ? t('No {title} in this period', { title: t(title).toLowerCase() }) : t('No {title} yet', { title: t(title).toLowerCase() }), 'info');
         return;
       }
       await shareTextFile(stampedName(kind, 'csv'), csv, 'text/csv', 'public.comma-separated-values-text');
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not export', 'danger');
+      toast.show(e instanceof Error ? t(e.message) : t('Could not export'), 'danger');
     } finally {
       setBusy(null);
     }
@@ -54,7 +55,7 @@ function ExportScreenInner() {
       update({ lastBackupAt: new Date().toISOString() });
       successFeedback();
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not make the backup', 'danger');
+      toast.show(e instanceof Error ? t(e.message) : t('Could not make the backup'), 'danger');
     } finally {
       setBusy(null);
     }
@@ -65,13 +66,13 @@ function ExportScreenInner() {
     try {
       picked = await pickTextFile();
     } catch {
-      toast.show('Could not open that file', 'danger');
+      toast.show(t('Could not open that file'), 'danger');
       return;
     }
     if (!picked) return;
     setBusy('restore');
     try {
-      await restoreFlow(picked.text, `backup file ${picked.name}`);
+      await restoreFlow(picked.text, t('backup file {name}', { name: picked.name }));
     } finally {
       setBusy(null);
     }
@@ -82,33 +83,32 @@ function ExportScreenInner() {
 
   return (
     <ScrollScreen tabBar={false}>
-      <Header title="Export & backup" subtitle="Spreadsheets for your accountant, and a copy of all your data" back />
+      <Header title={t('Export & backup')} subtitle={t('Spreadsheets for your accountant, and a copy of all your data')} back />
 
       <Animated.View entering={enterItem(0)}>
         <Clay rounded="xl" style={{ gap: space.md }}>
           <Row>
             <IconBlob name="shield-check-outline" color={stale ? colors.warning : colors.success} soft={stale ? colors.warningSoft : colors.successSoft} size={48} />
             <View style={{ flex: 1 }}>
-              <Text variant="subheading">Backup</Text>
+              <Text variant="subheading">{t('Backup')}</Text>
               <Text variant="caption" tone={stale ? 'warning' : 'muted'}>
-                {last ? `Last backup ${formatDateTime(last, locale)}` : 'No backup yet'}
+                {last ? t('Last backup {dateTime}', { dateTime: formatDateTime(last, locale) }) : t('No backup yet')}
               </Text>
             </View>
           </Row>
           <Text variant="body" tone="soft">
-            Your data lives only on this phone. Save a backup file to Google Drive, email or WhatsApp it to yourself, so a lost or broken
-            phone doesn’t lose your accounts.
+            {t('Your data lives only on this phone. Save a backup file to Google Drive, email or WhatsApp it to yourself, so a lost or broken phone doesn’t lose your accounts.')}
           </Text>
-          <ClayButton label="Make a backup file" icon="file-download-outline" variant="success" onPress={backup} loading={busy === 'backup'} full />
+          <ClayButton label={t('Make a backup file')} icon="file-download-outline" variant="success" onPress={backup} loading={busy === 'backup'} full />
           {staff.can('backup') ? (
-            <ClayButton label="Restore from a backup file" icon="backup-restore" variant="neutral" onPress={restore} loading={busy === 'restore'} full />
+            <ClayButton label={t('Restore from a backup file')} icon="backup-restore" variant="neutral" onPress={restore} loading={busy === 'restore'} full />
           ) : null}
-          <ClayButton label="Cloud backup with your account" icon="cloud-sync-outline" variant="ghost" onPress={() => router.push('/account')} />
+          <ClayButton label={t('Cloud backup with your account')} icon="cloud-sync-outline" variant="ghost" onPress={() => router.push('/account')} />
         </Clay>
       </Animated.View>
 
       <Text variant="subheading" style={{ marginTop: space.sm }}>
-        Spreadsheets (CSV)
+        {t('Spreadsheets (CSV)')}
       </Text>
       <PeriodPicker state={state} bleed />
       <Animated.View entering={enterItem(1)}>
@@ -120,7 +120,7 @@ function ExportScreenInner() {
                 pressedScale={0.98}
                 onPress={() => exportOne(x.kind, x.title, x.dated)}
                 disabled={busy != null}
-                accessibilityLabel={`Export ${x.title}`}
+                accessibilityLabel={t('Export {title}', { title: x.title })}
               >
                 <Row style={styles.row}>
                   <IconBlob name="file-delimited-outline" color={colors.teal} soft={colors.tealSoft} size={38} />
@@ -139,7 +139,7 @@ function ExportScreenInner() {
         </Clay>
       </Animated.View>
       <Text variant="caption" tone="muted">
-        CSV files open in Excel, Google Sheets and most accounting software. Amounts are plain numbers in {money.currency}.
+        {t('CSV files open in Excel, Google Sheets and most accounting software. Amounts are plain numbers in {currency}.', { currency: money.currency })}
       </Text>
     </ScrollScreen>
   );
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
 
 export default function ExportScreen() {
   return (
-    <Guard perm="export" title="Export & backup">
+    <Guard perm="export" title={t('Export & backup')}>
       <ExportScreenInner />
     </Guard>
   );

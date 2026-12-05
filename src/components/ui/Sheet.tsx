@@ -6,6 +6,7 @@ import { colors, DURATION, EASING, radius, shadows, space } from '@/theme';
 import { IconButton } from './ClayButton';
 import { Sheen } from './Clay';
 import { Text } from './Text';
+import { t } from '@/i18n';
 
 /**
  * Bottom sheet (centred dialog on tablets). Enters with the Material
@@ -42,8 +43,8 @@ export function Sheet({
       return;
     }
     progress.value = withTiming(0, { duration: DURATION.short4, easing: EASING.emphasizedAccelerate });
-    const t = setTimeout(() => setMounted(false), DURATION.short4 + 30);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setMounted(false), DURATION.short4 + 30);
+    return () => clearTimeout(timer);
   }, [visible, progress]);
 
   const backdrop = useAnimatedStyle(() => ({ opacity: progress.value }));
@@ -67,7 +68,7 @@ export function Sheet({
               </Text>
             ) : null}
           </View>
-          <IconButton icon="close" size={38} onPress={onClose} accessibilityLabel="Close" />
+          <IconButton icon="close" size={38} onPress={onClose} accessibilityLabel={t('Close')} />
         </View>
       ) : null}
       {scroll ? (
@@ -90,7 +91,7 @@ export function Sheet({
     <Modal transparent visible animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
       <KeyboardAvoidingView behavior="padding" style={[styles.root, wide && styles.rootWide]}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }, backdrop]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('Close')} />
         </Animated.View>
         <Animated.View
           style={[

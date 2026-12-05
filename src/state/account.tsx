@@ -19,6 +19,7 @@ import {
 } from '@/cloud/firebase';
 import { downloadCloudBackup, listCloudBackups, uploadCloudBackup, type CloudBackupMeta } from '@/cloud/backupService';
 import { useSettings } from './settings';
+import { t } from '@/i18n';
 
 const DAY = 86_400_000;
 
@@ -73,8 +74,8 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, [configured]);
 
   const backupNow = useCallback(async () => {
-    if (!user) throw new Error('Sign in to back up to the cloud.');
-    if (busyRef.current) throw new Error('A backup is already running.');
+    if (!user) throw new Error(t('Sign in to back up to the cloud.'));
+    if (busyRef.current) throw new Error(t('A backup is already running.'));
     busyRef.current = true;
     setBusy('backup');
     setProgress(0);
@@ -83,7 +84,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       const backup = await createBackup(db, { settings: s as unknown as Record<string, unknown>, appVersion: Constants.expoConfig?.version ?? null });
       const meta = await uploadCloudBackup(firestoreStore, user.uid, backup, {
         deviceName: Constants.deviceName ?? null,
-        onProgress: (d, t) => setProgress(d / t),
+        onProgress: (d, total) => setProgress(d / total),
       });
       update({ lastCloudBackupAt: meta.createdAt });
       return meta;
@@ -103,12 +104,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       if (Date.now() - last < DAY) return;
       backupNow().catch(() => undefined);
     };
-    const t = setTimeout(maybe, 15_000);
+    const timer = setTimeout(maybe, 15_000);
     const sub = AppState.addEventListener('change', (st) => {
       if (st === 'active') setTimeout(maybe, 5_000);
     });
     return () => {
-      clearTimeout(t);
+      clearTimeout(timer);
       sub.remove();
     };
   }, [user, backupNow]);
@@ -147,11 +148,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         return listCloudBackups(firestoreStore, user.uid);
       },
       download: async (meta) => {
-        if (!user) throw new Error('Sign in first.');
+        if (!user) throw new Error(t('Sign in first.'));
         setBusy('download');
         setProgress(0);
         try {
-          return await downloadCloudBackup(firestoreStore, user.uid, meta, (d, t) => setProgress(d / t));
+          return await downloadCloudBackup(firestoreStore, user.uid, meta, (d, value) => setProgress(d / value));
         } finally {
           setBusy(null);
         }

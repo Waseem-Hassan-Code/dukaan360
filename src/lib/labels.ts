@@ -151,12 +151,12 @@ export function labelsHtml(items: LabelItem[], opts: LabelOptions): string {
 <style>
   @page { size: ${l.pageW}mm ${l.pageH}mm; margin: 0; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, Roboto, 'Segoe UI', Arial, sans-serif; color: #111; }
+  body { font-family: -apple-system, Roboto, 'Segoe UI', Arial, "Noto Naskh Arabic", Tahoma, sans-serif; color: #111; }
   .pg { position: relative; width: ${l.pageW}mm; height: ${l.pageH}mm; overflow: hidden; page-break-after: always; break-after: page; }
   .pg:last-child { page-break-after: auto; break-after: auto; }
   .lb { position: absolute; padding: ${(1.6 * (l.h / 37)).toFixed(2)}mm ${(2.4 * (l.w / 70)).toFixed(2)}mm; display: flex; flex-direction: column; overflow: hidden; }
   .biz { text-transform: uppercase; letter-spacing: .04em; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .nm { font-weight: 700; line-height: 1.15; max-height: 2.3em; overflow: hidden; }
+  .nm { font-weight: 700; line-height: 1.15; max-height: 2.3em; overflow: hidden; unicode-bidi: plaintext; }
   .un { font-weight: 400; color: #444; }
   .bc { flex: 1; min-height: 0; margin-top: .6mm; }
   .bc svg { width: 100%; height: 100%; display: block; }

@@ -38,10 +38,11 @@ import { newLineKey, priceFor } from '@/lib/cart';
 import { formatMoney, formatQty, moneyToInput, parseMoney, roundQty } from '@/lib/money';
 import { toCartProduct } from '@/db/types';
 import { Guard } from '@/components/staff/Guard';
+import { t } from '@/i18n';
 
 type Line = ReturnLineInput & { key: string; max: number | null };
 
-const REASONS = ['Damaged', 'Expired', 'Wrong item', 'Not needed', 'Quality issue'];
+const REASONS = [t('Damaged'), t('Expired'), t('Wrong item'), t('Not needed'), t('Quality issue')];
 
 function NewReturnInner() {
   const params = useLocalSearchParams<{ saleId?: string; purchaseId?: string; side?: ReturnSide }>();
@@ -113,10 +114,10 @@ function NewReturnInner() {
     ['products'],
   );
 
-  const t = useMemo(() => returnTotals(lines, settings.decimals), [lines, settings.decimals]);
+  const k = useMemo(() => returnTotals(lines, settings.decimals), [lines, settings.decimals]);
   const walkIn = side === 'sale' && party == null;
-  const refundValue = walkIn ? t.total : (parseMoney(refund) ?? 0);
-  const onAccount = Math.max(0, t.total - refundValue);
+  const refundValue = walkIn ? k.total : (parseMoney(refund) ?? 0);
+  const onAccount = Math.max(0, k.total - refundValue);
 
   const add = (p: Product) => {
     setSearch('');
@@ -139,14 +140,14 @@ function NewReturnInner() {
       setPicking(true);
       return;
     }
-    if (t.lines.length === 0) {
+    if (k.lines.length === 0) {
       errorFeedback();
-      setError('Set the quantity being returned');
+      setError(t('Set the quantity being returned'));
       return;
     }
     if (!walkIn && refund.trim() && parseMoney(refund) == null) {
       errorFeedback();
-      setError('Enter a valid amount');
+      setError(t('Enter a valid amount'));
       return;
     }
     setSaving(true);
@@ -169,12 +170,12 @@ function NewReturnInner() {
       router.replace({ pathname: '/return/[id]', params: { id: String(id), fresh: '1' } });
     } catch (e) {
       errorFeedback();
-      setError(e instanceof Error ? e.message : 'Could not save');
+      setError(e instanceof Error ? t(e.message) : t('Could not save'));
       setSaving(false);
     }
   };
 
-  const title = side === 'sale' ? 'Customer return' : 'Return to supplier';
+  const title = side === 'sale' ? t('Customer return') : t('Return to supplier');
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -184,14 +185,14 @@ function NewReturnInner() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Header title={title} subtitle={bill?.number ? `Against ${bill.number}` : 'Without a bill'} back />
+        <Header title={title} subtitle={bill?.number ? t('Against {number}', { number: bill.number }) : t('Without a bill')} back />
 
         {/* Who */}
         <Animated.View entering={enterItem(0)}>
           <PressableScale
             onPress={fromBill ? undefined : () => setPicking(true)}
             pressedScale={fromBill ? 1 : 0.98}
-            accessibilityLabel={side === 'sale' ? `Choose ${word.toLowerCase()}` : 'Choose supplier'}
+            accessibilityLabel={side === 'sale' ? t('Choose {word}', { word: t(word).toLowerCase() }) : t('Choose supplier')}
           >
             <Clay rounded="xl">
               {party ? (
@@ -200,7 +201,7 @@ function NewReturnInner() {
                   <View style={{ flex: 1 }}>
                     <Text variant="bodyStrong">{party.name}</Text>
                     <Text variant="caption" tone="muted">
-                      {side === 'sale' ? 'The return is credited to their account' : 'Reduces what you owe them'}
+                      {side === 'sale' ? t('The return is credited to their account') : t('Reduces what you owe them')}
                     </Text>
                   </View>
                 </Row>
@@ -208,9 +209,9 @@ function NewReturnInner() {
                 <Row gap={space.md}>
                   <Icon name={side === 'sale' ? 'walk' : 'truck-delivery-outline'} size={26} color={colors.muted} />
                   <View style={{ flex: 1 }}>
-                    <Text variant="bodyStrong">{side === 'sale' ? `Walk-in ${word.toLowerCase()}` : 'Choose supplier'}</Text>
+                    <Text variant="bodyStrong">{side === 'sale' ? t('Walk-in {word}', { word: t(word).toLowerCase() }) : t('Choose supplier')}</Text>
                     <Text variant="caption" tone="muted">
-                      {side === 'sale' ? (fromBill ? 'Refunded in full' : 'Tap to credit an account instead') : 'Required'}
+                      {side === 'sale' ? (fromBill ? t('Refunded in full') : t('Tap to credit an account instead')) : t('Required')}
                     </Text>
                   </View>
                   {!fromBill ? <Icon name="chevron-right" color={colors.faint} /> : null}
@@ -222,11 +223,11 @@ function NewReturnInner() {
 
         {!fromBill ? (
           <Animated.View entering={enterItem(1)} style={{ gap: space.sm }}>
-            <Field value={search} onChangeText={setSearch} placeholder="Search product to return" icon="magnify" autoCorrect={false} />
+            <Field value={search} onChangeText={setSearch} placeholder={t('Search product to return')} icon="magnify" autoCorrect={false} />
             {results && results.length > 0 ? (
               <Clay rounded="lg" padded={false} style={{ overflow: 'hidden' }}>
                 {results.map((p, i) => (
-                  <PressableScale key={p.id} onPress={() => add(p)} pressedScale={0.98} accessibilityLabel={`Add ${p.name}`}>
+                  <PressableScale key={p.id} onPress={() => add(p)} pressedScale={0.98} accessibilityLabel={t('Add {name}', { name: p.name })}>
                     {i > 0 ? <Divider style={{ marginVertical: 0 }} /> : null}
                     <Row style={styles.result}>
                       <Icon name="plus-circle-outline" color={colors.plum} />
@@ -245,13 +246,13 @@ function NewReturnInner() {
           <Clay rounded="xl">
             <EmptyState
               icon="keyboard-return"
-              title={fromBill ? 'Everything on this bill was already returned' : 'No items yet'}
-              message={fromBill ? undefined : 'Search the products being returned.'}
+              title={fromBill ? t('Everything on this bill was already returned') : t('No items yet')}
+              message={fromBill ? undefined : t('Search the products being returned.')}
             />
           </Clay>
         ) : (
           <Clay rounded="xl" style={{ gap: space.sm }}>
-            <Text variant="subheading">Items</Text>
+            <Text variant="subheading">{t('Items')}</Text>
             {lines.map((l, i) => (
               <Animated.View key={l.key} entering={enterItem(i)} exiting={FadeOutLeft.duration(160)} layout={layoutTransition}>
                 {i > 0 ? <Divider /> : null}
@@ -260,11 +261,11 @@ function NewReturnInner() {
                     <View style={{ flex: 1 }}>
                       <Text variant="bodyStrong">{l.name}</Text>
                       <Text variant="caption" tone="muted">
-                        {formatMoney(l.unitPrice, money)} each{l.max != null ? ` · up to ${formatQty(l.max)} ${l.unit}` : ''}
+                        {t('{money} each', { money: formatMoney(l.unitPrice, money) })}{l.max != null ? t(' · up to {qty} {unit}', { qty: formatQty(l.max), unit: l.unit }) : ''}
                       </Text>
                     </View>
                     {!fromBill ? (
-                      <IconButton icon="close" size={30} accessibilityLabel={`Remove ${l.name}`} onPress={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} />
+                      <IconButton icon="close" size={30} accessibilityLabel={t('Remove {name}', { name: l.name })} onPress={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} />
                     ) : null}
                   </Row>
                   <Row>
@@ -282,9 +283,9 @@ function NewReturnInner() {
                   {side === 'sale' && l.qty > 0 ? (
                     <Row>
                       <Text variant="caption" tone="soft" style={{ flex: 1 }}>
-                        {l.restock ? 'Back on the shelf (adds to stock)' : 'Damaged: not added to stock'}
+                        {l.restock ? t('Back on the shelf (adds to stock)') : t('Damaged: not added to stock')}
                       </Text>
-                      <ClaySwitch value={l.restock !== false} onChange={(v) => patch(l.key, { restock: v })} accessibilityLabel={`Restock ${l.name}`} />
+                      <ClaySwitch value={l.restock !== false} onChange={(v) => patch(l.key, { restock: v })} accessibilityLabel={t('Restock {name}', { name: l.name })} />
                     </Row>
                   ) : null}
                 </View>
@@ -293,11 +294,11 @@ function NewReturnInner() {
           </Clay>
         )}
 
-        {t.lines.length > 0 ? (
+        {k.lines.length > 0 ? (
           <Animated.View entering={enterUp()} style={{ gap: space.md }}>
             <View style={{ gap: space.sm }}>
               <Text variant="label" tone="soft">
-                Reason
+                {t('Reason')}
               </Text>
               <Row style={{ flexWrap: 'wrap' }}>
                 {REASONS.map((r) => (
@@ -308,17 +309,17 @@ function NewReturnInner() {
 
             <Clay rounded="xl" style={{ gap: space.sm }}>
               <Row style={{ justifyContent: 'space-between' }}>
-                <Text variant="bodyStrong">Value of goods returned</Text>
-                <Text variant="amount">{formatMoney(t.total, money)}</Text>
+                <Text variant="bodyStrong">{t('Value of goods returned')}</Text>
+                <Text variant="amount">{formatMoney(k.total, money)}</Text>
               </Row>
               {walkIn ? (
                 <Text variant="caption" tone="muted">
-                  Walk-in returns are refunded in full.
+                  {t('Walk-in returns are refunded in full.')}
                 </Text>
               ) : (
                 <>
                   <Field
-                    label={side === 'sale' ? 'Refund now (cash back)' : 'Received back from supplier now'}
+                    label={side === 'sale' ? t('Refund now (cash back)') : t('Received back from supplier now')}
                     value={refund}
                     onChangeText={(v) => {
                       setRefund(v);
@@ -326,22 +327,22 @@ function NewReturnInner() {
                     }}
                     keyboardType="decimal-pad"
                     prefix={settings.currency}
-                    placeholder="0 (adjust in account)"
+                    placeholder={t('0 (adjust in account)')}
                   />
                   <Row style={{ flexWrap: 'wrap' }}>
-                    <ClayButton label="All in account" size="sm" variant="neutral" onPress={() => setRefund('')} />
-                    <ClayButton label="Full amount" size="sm" variant="neutral" onPress={() => setRefund(moneyToInput(t.total, settings.decimals))} />
+                    <ClayButton label={t('All in account')} size="sm" variant="neutral" onPress={() => setRefund('')} />
+                    <ClayButton label={t('Full amount')} size="sm" variant="neutral" onPress={() => setRefund(moneyToInput(k.total, settings.decimals))} />
                   </Row>
                   {onAccount > 0 ? (
                     <Text variant="caption" tone={side === 'sale' ? 'success' : 'teal'}>
-                      {formatMoney(onAccount, money)} {side === 'sale' ? 'comes off what they owe you' : 'comes off what you owe them'}
+                      {formatMoney(onAccount, money)} {side === 'sale' ? t('comes off what they owe you') : t('comes off what you owe them')}
                     </Text>
                   ) : null}
                 </>
               )}
               {refundValue > 0 ? <PaymentMethodPicker value={method} onChange={setMethod} accent={colors.plum} /> : null}
             </Clay>
-            <Field label="Note (optional)" value={note} onChangeText={setNote} />
+            <Field label={t('Note (optional)')} value={note} onChangeText={setNote} />
             {error ? (
               <Text variant="label" tone="danger">
                 {error}
@@ -353,12 +354,12 @@ function NewReturnInner() {
 
       <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
         <ClayButton
-          label={side === 'purchase' && !party ? 'Choose supplier' : `Save return · ${formatMoney(t.total, money)}`}
+          label={side === 'purchase' && !party ? t('Choose supplier') : t('Save return · {money}', { money: formatMoney(k.total, money) })}
           icon="keyboard-return"
           size="lg"
           onPress={save}
           loading={saving}
-          disabled={t.lines.length === 0 && !(side === 'purchase' && !party)}
+          disabled={k.lines.length === 0 && !(side === 'purchase' && !party)}
           full
         />
       </View>
@@ -397,7 +398,7 @@ const styles = StyleSheet.create({
 
 export default function NewReturn() {
   return (
-    <Guard perm="returns" title="Return">
+    <Guard perm="returns" title={t('Return')}>
       <NewReturnInner />
     </Guard>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { colors, enterItem, radius, space } from '@/theme';
+import { colors, enterItem, radius, space, alpha } from '@/theme';
 import {
   Badge,
   Chip,
@@ -31,21 +31,22 @@ import { errorFeedback, successFeedback } from '@/state/feedback';
 import { permissionsOf, PERMISSION_LABELS, ROLE_HINTS, ROLE_LABELS, type Role } from '@/lib/permissions';
 import { pinProblem } from '@/lib/pin';
 import { formatDateTime } from '@/lib/dates';
+import { t } from '@/i18n';
 
 export default function StaffScreen() {
   return (
-    <Guard perm="staff" title="Staff & PINs">
+    <Guard perm="staff" title={t('Staff & PINs')}>
       <StaffManager />
     </Guard>
   );
 }
 
 const LOCK_CHOICES: Array<{ value: number; label: string }> = [
-  { value: 0, label: 'Straight away' },
-  { value: 1, label: '1 min' },
-  { value: 5, label: '5 min' },
-  { value: 15, label: '15 min' },
-  { value: -1, label: 'Never' },
+  { value: 0, label: t('Straight away') },
+  { value: 1, label: t('1 min') },
+  { value: 5, label: t('5 min') },
+  { value: 15, label: t('15 min') },
+  { value: -1, label: t('Never') },
 ];
 
 function StaffManager() {
@@ -61,27 +62,27 @@ function StaffManager() {
   if (!staffApi.enabled) {
     return (
       <ScrollScreen tabBar={false}>
-        <Header title="Staff & PINs" subtitle="Several people, one till" back />
+        <Header title={t('Staff & PINs')} subtitle={t('Several people, one till')} back />
         <Animated.View entering={enterItem(0)}>
           <Clay rounded="xl" style={{ gap: space.md }}>
             <IconBlob name="account-group-outline" color={colors.teal} soft={colors.tealSoft} size={64} />
-            <Text variant="heading">Give each person their own PIN</Text>
+            <Text variant="heading">{t('Give each person their own PIN')}</Text>
             {[
-              'Every sale, payment and expense records who made it',
-              'Cashiers can’t see profit, change prices or open settings',
-              'A manager’s PIN approves a discount or a return on the spot',
-              'The app locks itself when it’s been left alone',
-            ].map((t) => (
-              <Row key={t} style={{ alignItems: 'flex-start' }}>
+              t('Every sale, payment and expense records who made it'),
+              t('Cashiers can’t see profit, change prices or open settings'),
+              t('A manager’s PIN approves a discount or a return on the spot'),
+              t('The app locks itself when it’s been left alone'),
+            ].map((value) => (
+              <Row key={value} style={{ alignItems: 'flex-start' }}>
                 <IconBlob name="check" color={colors.success} soft={colors.successSoft} size={24} />
                 <Text variant="body" tone="soft" style={{ flex: 1 }}>
-                  {t}
+                  {value}
                 </Text>
               </Row>
             ))}
-            <ClayButton label="Turn on staff PINs" icon="shield-account-outline" onPress={() => setEnabling(true)} full />
+            <ClayButton label={t('Turn on staff PINs')} icon="shield-account-outline" onPress={() => setEnabling(true)} full />
             <Text variant="caption" tone="muted">
-              You become the owner. Add your staff after that.
+              {t('You become the owner. Add your staff after that.')}
             </Text>
           </Clay>
         </Animated.View>
@@ -93,10 +94,10 @@ function StaffManager() {
             setEnabling(false);
             successFeedback();
             await notify({
-              title: 'Write down your recovery code',
-              message: `If you ever forget your owner PIN, this code lets you set a new one: ${code}`,
-              details: ['Keep it somewhere safe, away from the phone', 'You can make a new code later from this screen'],
-              confirmLabel: 'I’ve written it down',
+              title: t('Write down your recovery code'),
+              message: t('If you ever forget your owner PIN, this code lets you set a new one: {code}', { code }),
+              details: [t('Keep it somewhere safe, away from the phone'), t('You can make a new code later from this screen')],
+              confirmLabel: t('I’ve written it down'),
               tone: 'warning',
               icon: 'key-variant',
             });
@@ -108,38 +109,38 @@ function StaffManager() {
 
   return (
     <ScrollScreen tabBar={false}>
-      <Header title="Staff & PINs" subtitle={`${staffApi.staff.length} people`} back />
+      <Header title={t('Staff & PINs')} subtitle={t('{length} people', { length: staffApi.staff.length })} back />
 
       <Clay rounded="xl" style={{ gap: 2 }}>
         {staffApi.staff.map((s, i) => (
           <View key={s.id}>
             {i > 0 ? <Divider /> : null}
-            <PressableScale pressedScale={0.98} onPress={() => setEditing(s)} accessibilityLabel={`${s.name}, ${ROLE_LABELS[s.role]}`}>
+            <PressableScale pressedScale={0.98} onPress={() => setEditing(s)} accessibilityLabel={`${s.name}, ${t(ROLE_LABELS[s.role])}`}>
               <Row style={{ paddingVertical: 6 }}>
                 <StaffAvatar staff={s} size={44} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Text variant="bodyStrong">
                     {s.name}
-                    {staffApi.current?.id === s.id ? ' (you)' : ''}
+                    {staffApi.current?.id === s.id ? t(' (you)') : ''}
                   </Text>
                   <Text variant="caption" tone="muted">
-                    {s.lastLoginAt ? `Last in ${formatDateTime(s.lastLoginAt, locale)}` : 'Not signed in yet'}
+                    {s.lastLoginAt ? t('Last in {dateTime}', { dateTime: formatDateTime(s.lastLoginAt, locale) }) : t('Not signed in yet')}
                   </Text>
                 </View>
-                <Badge label={ROLE_LABELS[s.role]} tone={s.role === 'owner' ? 'primary' : s.role === 'manager' ? 'teal' : 'neutral'} />
+                <Badge label={t(ROLE_LABELS[s.role])} tone={s.role === 'owner' ? 'primary' : s.role === 'manager' ? 'teal' : 'neutral'} />
               </Row>
             </PressableScale>
           </View>
         ))}
       </Clay>
-      <ClayButton label="Add staff member" icon="account-plus-outline" onPress={() => setEditing('new')} />
+      <ClayButton label={t('Add staff member')} icon="account-plus-outline" onPress={() => setEditing('new')} />
 
       <Text variant="subheading" style={{ marginTop: space.sm }}>
-        Lock and permissions
+        {t('Lock and permissions')}
       </Text>
       <Clay rounded="xl" style={{ gap: space.md }}>
         <Text variant="label" tone="soft">
-          Lock the app when it has been away for
+          {t('Lock the app when it has been away for')}
         </Text>
         <Row style={{ flexWrap: 'wrap' }} gap={6}>
           {LOCK_CHOICES.map((c) => (
@@ -149,29 +150,29 @@ function StaffManager() {
         <Divider />
         <Row>
           <View style={{ flex: 1 }}>
-            <Text variant="bodyStrong">Cashiers can give discounts</Text>
+            <Text variant="bodyStrong">{t('Cashiers can give discounts')}</Text>
             <Text variant="caption" tone="muted">
-              Otherwise a manager approves each one with their PIN
+              {t('Otherwise a manager approves each one with their PIN')}
             </Text>
           </View>
-          <ClaySwitch value={settings.cashierCanDiscount} onChange={(v) => update({ cashierCanDiscount: v })} accessibilityLabel="Cashiers can give discounts" />
+          <ClaySwitch value={settings.cashierCanDiscount} onChange={(v) => update({ cashierCanDiscount: v })} accessibilityLabel={t('Cashiers can give discounts')} />
         </Row>
         <Row>
           <View style={{ flex: 1 }}>
-            <Text variant="bodyStrong">Cashiers can take returns</Text>
+            <Text variant="bodyStrong">{t('Cashiers can take returns')}</Text>
             <Text variant="caption" tone="muted">
-              Otherwise a manager approves each return
+              {t('Otherwise a manager approves each return')}
             </Text>
           </View>
-          <ClaySwitch value={settings.cashierCanReturn} onChange={(v) => update({ cashierCanReturn: v })} accessibilityLabel="Cashiers can take returns" />
+          <ClaySwitch value={settings.cashierCanReturn} onChange={(v) => update({ cashierCanReturn: v })} accessibilityLabel={t('Cashiers can take returns')} />
         </Row>
         <Divider />
         {(['manager', 'cashier'] as Role[]).map((r) => (
           <View key={r} style={{ gap: 4 }}>
-            <Text variant="bodyStrong">{ROLE_LABELS[r]}</Text>
+            <Text variant="bodyStrong">{t(ROLE_LABELS[r])}</Text>
             <Text variant="caption" tone="muted">
               {permissionsOf(r, opts)
-                .map((p) => PERMISSION_LABELS[p])
+                .map((p) => t(PERMISSION_LABELS[p]))
                 .join(' · ')}
             </Text>
           </View>
@@ -180,35 +181,35 @@ function StaffManager() {
 
       <Row>
         <ClayButton
-          label="New recovery code"
+          label={t('New recovery code')}
           icon="key-variant"
           variant="neutral"
           style={{ flex: 1 }}
           full
           onPress={async () => {
             const ok = await confirm({
-              title: 'Make a new recovery code?',
-              message: 'The old code stops working.',
-              confirmLabel: 'Make new code',
+              title: t('Make a new recovery code?'),
+              message: t('The old code stops working.'),
+              confirmLabel: t('Make new code'),
               tone: 'warning',
               icon: 'key-variant',
             });
             if (!ok) return;
             const code = staffApi.newRecovery();
-            await notify({ title: 'Your new recovery code', message: code, details: ['Write it down and keep it away from the phone'], confirmLabel: 'Done', tone: 'warning', icon: 'key-variant' });
+            await notify({ title: t('Your new recovery code'), message: code, details: [t('Write it down and keep it away from the phone')], confirmLabel: t('Done'), tone: 'warning', icon: 'key-variant' });
           }}
         />
         <ClayButton
-          label="Turn off PINs"
+          label={t('Turn off PINs')}
           icon="shield-off-outline"
           variant="neutral"
           style={{ flex: 1 }}
           full
           onPress={async () => {
             const ok = await confirm({
-              title: 'Turn off staff PINs?',
-              message: 'Anyone holding the phone can use every part of the app. Staff and their history are kept.',
-              confirmLabel: 'Turn off',
+              title: t('Turn off staff PINs?'),
+              message: t('Anyone holding the phone can use every part of the app. Staff and their history are kept.'),
+              confirmLabel: t('Turn off'),
               tone: 'danger',
               icon: 'shield-off-outline',
             });
@@ -218,12 +219,12 @@ function StaffManager() {
       </Row>
 
       <Text variant="subheading" style={{ marginTop: space.sm }}>
-        Activity
+        {t('Activity')}
       </Text>
       <Clay rounded="xl" style={{ gap: 2 }}>
         {(log ?? []).length === 0 ? (
           <Text variant="caption" tone="muted">
-            Approvals, PIN changes and restores show here.
+            {t('Approvals, PIN changes and restores show here.')}
           </Text>
         ) : (
           log!.map((a, i) => (
@@ -231,11 +232,11 @@ function StaffManager() {
               {i > 0 ? <Divider /> : null}
               <View style={{ paddingVertical: 6, gap: 2 }}>
                 <Text variant="label">
-                  {AUDIT_LABELS[a.action] ?? a.action}
+                  {t(AUDIT_LABELS[a.action] ?? a.action)}
                   {a.detail ? `: ${a.detail}` : ''}
                 </Text>
                 <Text variant="caption" tone="muted">
-                  {[formatDateTime(a.createdAt, locale), a.staffName, a.approvedByName ? `approved by ${a.approvedByName}` : null].filter(Boolean).join(' · ')}
+                  {[formatDateTime(a.createdAt, locale), a.staffName, a.approvedByName ? t('approved by {approvedByName}', { approvedByName: a.approvedByName }) : null].filter(Boolean).join(' · ')}
                 </Text>
               </View>
             </View>
@@ -264,26 +265,26 @@ function EnableSheet({ visible, onClose, onEnable }: { visible: boolean; onClose
     }
   }, [visible]);
   const save = async () => {
-    if (!name.trim()) return setError('Enter your name');
+    if (!name.trim()) return setError(t('Enter your name'));
     const p = pinProblem(pin);
     if (p) return setError(p);
-    if (pin !== pin2) return setError('The two PINs don’t match');
+    if (pin !== pin2) return setError(t('The two PINs don’t match'));
     setBusy(true);
     try {
       await onEnable(name, pin);
     } catch (e) {
       errorFeedback();
-      setError(e instanceof Error ? e.message : 'Could not turn on');
+      setError(e instanceof Error ? t(e.message) : t('Could not turn on'));
     } finally {
       setBusy(false);
     }
   };
   return (
-    <Sheet visible={visible} onClose={onClose} title="You are the owner" subtitle={settings.businessName || undefined} footer={<ClayButton label="Turn on" icon="check" onPress={save} loading={busy} full />}>
-      <Field label="Your name" value={name} onChangeText={setName} autoFocus />
+    <Sheet visible={visible} onClose={onClose} title={t('You are the owner')} subtitle={settings.businessName || undefined} footer={<ClayButton label={t('Turn on')} icon="check" onPress={save} loading={busy} full />}>
+      <Field label={t('Your name')} value={name} onChangeText={setName} autoFocus />
       <Row style={{ alignItems: 'flex-start' }}>
-        <Field containerStyle={{ flex: 1 }} label="Your PIN (4 to 6 digits)" value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={6} />
-        <Field containerStyle={{ flex: 1 }} label="PIN again" value={pin2} onChangeText={setPin2} keyboardType="number-pad" secureTextEntry maxLength={6} />
+        <Field containerStyle={{ flex: 1 }} label={t('Your PIN (4 to 6 digits)')} value={pin} onChangeText={setPin} keyboardType="number-pad" secureTextEntry maxLength={6} />
+        <Field containerStyle={{ flex: 1 }} label={t('PIN again')} value={pin2} onChangeText={setPin2} keyboardType="number-pad" secureTextEntry maxLength={6} />
       </Row>
       {error ? (
         <Text variant="label" tone="danger">
@@ -330,17 +331,17 @@ function StaffSheet({ staff, onClose }: { staff: Staff | 'new' | null; onClose: 
     try {
       if (isNew) {
         await createStaff(db, { name, role, pin, color });
-        toast.show(`${name.trim()} added`);
+        toast.show(t('{name} added', { name: name.trim() }));
       } else if (s) {
         await updateStaff(db, s.id, { name, role, color });
         if (pin) await changePin(db, s.id, pin);
-        toast.show('Saved');
+        toast.show(t('Saved'));
       }
       successFeedback();
       onClose();
     } catch (e) {
       errorFeedback();
-      setError(e instanceof Error ? e.message : 'Could not save');
+      setError(e instanceof Error ? t(e.message) : t('Could not save'));
     } finally {
       setBusy(false);
     }
@@ -349,19 +350,19 @@ function StaffSheet({ staff, onClose }: { staff: Staff | 'new' | null; onClose: 
   const remove = async () => {
     if (!s) return;
     const ok = await confirm({
-      title: `Remove ${s.name}?`,
-      message: 'They can no longer sign in. Their past sales keep their name.',
-      confirmLabel: 'Remove',
+      title: t('Remove {name}?', { name: s.name }),
+      message: t('They can no longer sign in. Their past sales keep their name.'),
+      confirmLabel: t('Remove'),
       tone: 'danger',
       icon: 'account-remove-outline',
     });
     if (!ok) return;
     try {
       await deactivateStaff(db, s.id);
-      toast.show(`${s.name} removed`, 'info');
+      toast.show(t('{name} removed', { name: s.name }), 'info');
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not remove');
+      setError(e instanceof Error ? t(e.message) : t('Could not remove'));
     }
   };
 
@@ -369,27 +370,27 @@ function StaffSheet({ staff, onClose }: { staff: Staff | 'new' | null; onClose: 
     <Sheet
       visible={!!staff}
       onClose={onClose}
-      title={isNew ? 'New staff member' : (s?.name ?? '')}
+      title={isNew ? t('New staff member') : (s?.name ?? '')}
       footer={
         <Row>
-          {s && s.id !== current?.id ? <ClayButton label="Remove" icon="account-remove-outline" variant="neutral" onPress={remove} /> : null}
-          <ClayButton label={isNew ? 'Add' : 'Save'} icon="check" onPress={save} loading={busy} style={{ flex: 1 }} full />
+          {s && s.id !== current?.id ? <ClayButton label={t('Remove')} icon="account-remove-outline" variant="neutral" onPress={remove} /> : null}
+          <ClayButton label={isNew ? t('Add') : t('Save')} icon="check" onPress={save} loading={busy} style={{ flex: 1 }} full />
         </Row>
       }
     >
-      <Field label="Name" value={name} onChangeText={setName} autoFocus={isNew} />
+      <Field label={t('Name')} value={name} onChangeText={setName} autoFocus={isNew} />
       <View style={{ gap: space.sm }}>
         <Text variant="label" tone="soft">
-          Role
+          {t('Role')}
         </Text>
         {(['cashier', 'manager', 'owner'] as Role[]).map((r) => (
-          <PressableScale key={r} pressedScale={0.98} onPress={() => setRole(r)} accessibilityRole="radio" accessibilityState={{ selected: role === r }} accessibilityLabel={ROLE_LABELS[r]}>
+          <PressableScale key={r} pressedScale={0.98} onPress={() => setRole(r)} accessibilityRole="radio" accessibilityState={{ selected: role === r }} accessibilityLabel={t(ROLE_LABELS[r])}>
             <Row style={[styles.role, role === r && styles.roleOn]}>
               <View style={[styles.radio, role === r && { borderColor: colors.primary }]}>{role === r ? <View style={styles.radioDot} /> : null}</View>
               <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong">{ROLE_LABELS[r]}</Text>
+                <Text variant="bodyStrong">{t(ROLE_LABELS[r])}</Text>
                 <Text variant="caption" tone="muted">
-                  {ROLE_HINTS[r]}
+                  {t(ROLE_HINTS[r])}
                 </Text>
               </View>
             </Row>
@@ -398,19 +399,19 @@ function StaffSheet({ staff, onClose }: { staff: Staff | 'new' | null; onClose: 
       </View>
       <Row style={{ flexWrap: 'wrap' }} gap={8}>
         {STAFF_COLORS.map((c) => (
-          <PressableScale key={c} onPress={() => setColor(c)} pressedScale={0.9} accessibilityLabel={`Colour ${c}`} accessibilityState={{ selected: color === c }}>
+          <PressableScale key={c} onPress={() => setColor(c)} pressedScale={0.9} accessibilityLabel={t('Colour {c}', { c })} accessibilityState={{ selected: color === c }}>
             <View style={[styles.swatch, { backgroundColor: c }, color === c && styles.swatchOn]} />
           </PressableScale>
         ))}
       </Row>
       <Field
-        label={isNew ? 'PIN (4 to 6 digits)' : 'New PIN (leave empty to keep)'}
+        label={isNew ? t('PIN (4 to 6 digits)') : t('New PIN (leave empty to keep)')}
         value={pin}
         onChangeText={setPin}
         keyboardType="number-pad"
         secureTextEntry
         maxLength={6}
-        hint="Each person needs a different PIN"
+        hint={t('Each person needs a different PIN')}
       />
       {error ? (
         <Text variant="label" tone="danger">
@@ -427,5 +428,5 @@ const styles = StyleSheet.create({
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.faint, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
   swatch: { width: 34, height: 34, borderRadius: 17 },
-  swatchOn: { borderWidth: 3, borderColor: '#fff', boxShadow: '0 0 0 2px rgba(43,33,24,0.5)' },
+  swatchOn: { borderWidth: 3, borderColor: colors.white, boxShadow: `0 0 0 2px ${alpha(colors.ink, 0.5)}` },
 });

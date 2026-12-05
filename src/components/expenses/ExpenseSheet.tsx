@@ -12,6 +12,7 @@ import { addDays, dayKey, startOfDay } from '@/lib/dates';
 import { parseExpiryInput } from '@/lib/expiry';
 import { dateFromKey } from '@/lib/periods';
 import { moneyToInput, parseMoney } from '@/lib/money';
+import { t } from '@/i18n';
 
 type When = 'today' | 'yesterday' | 'other';
 
@@ -70,23 +71,23 @@ export function ExpenseSheet({ visible, expense, onClose }: { visible: boolean; 
 
   const save = async () => {
     const value = parseMoney(amount);
-    if (!category.trim()) return setError('Choose or type what it was for');
-    if (value == null || value <= 0) return setError('Enter the amount');
+    if (!category.trim()) return setError(t('Choose or type what it was for'));
+    if (value == null || value <= 0) return setError(t('Enter the amount'));
     // Editing keeps the original time unless the day was changed.
     const keepTime = expense && when === 'other' && other === dayKey(new Date(expense.spentAt)).split('-').reverse().join('/');
     const spentAt = keepTime ? expense.spentAt : spentAtFor(when, other);
-    if (!spentAt) return setError('Enter the date like 03/12/2026');
+    if (!spentAt) return setError(t('Enter the date like 03/12/2026'));
     setSaving(true);
     try {
       const input = { category, amount: value, method, paidTo, note, spentAt };
       if (expense) await updateExpense(db, expense.id, input);
       else await addExpense(db, input);
       successFeedback();
-      toast.show(expense ? 'Expense updated' : 'Expense added');
+      toast.show(expense ? t('Expense updated') : t('Expense added'));
       onClose();
     } catch (e) {
       errorFeedback();
-      setError(e instanceof Error ? e.message : 'Could not save');
+      setError(e instanceof Error ? t(e.message) : t('Could not save'));
     } finally {
       setSaving(false);
     }
@@ -95,15 +96,15 @@ export function ExpenseSheet({ visible, expense, onClose }: { visible: boolean; 
   const remove = async () => {
     if (!expense) return;
     const ok = await confirm({
-      title: 'Delete this expense?',
-      message: `${expense.category}: it will no longer count in reports or the cash drawer.`,
-      confirmLabel: 'Delete',
+      title: t('Delete this expense?'),
+      message: t('{category}: it will no longer count in reports or the cash drawer.', { category: expense.category }),
+      confirmLabel: t('Delete'),
       tone: 'danger',
       icon: 'trash-can-outline',
     });
     if (!ok) return;
     await deleteExpense(db, expense.id);
-    toast.show('Expense deleted', 'info');
+    toast.show(t('Expense deleted'), 'info');
     onClose();
   };
 
@@ -111,31 +112,31 @@ export function ExpenseSheet({ visible, expense, onClose }: { visible: boolean; 
     <Sheet
       visible={visible}
       onClose={onClose}
-      title={expense ? 'Edit expense' : 'New expense'}
-      subtitle="Running costs reduce your net profit in Reports."
+      title={expense ? t('Edit expense') : t('New expense')}
+      subtitle={t('Running costs reduce your net profit in Reports.')}
       footer={
         <Row>
-          {expense ? <ClayButton label="Delete" icon="trash-can-outline" variant="neutral" onPress={remove} /> : null}
-          <ClayButton label={expense ? 'Save' : 'Add expense'} icon="check" onPress={save} loading={saving} style={{ flex: 1 }} full />
+          {expense ? <ClayButton label={t('Delete')} icon="trash-can-outline" variant="neutral" onPress={remove} /> : null}
+          <ClayButton label={expense ? t('Save') : t('Add expense')} icon="check" onPress={save} loading={saving} style={{ flex: 1 }} full />
         </Row>
       }
     >
       <View style={{ gap: space.sm }}>
         <Text variant="label" tone="soft">
-          What for
+          {t('What for')}
         </Text>
         <Row style={{ flexWrap: 'wrap' }} gap={6}>
           {(categories ?? []).slice(0, 14).map((c) => (
             <Chip key={c} label={c} selected={category.trim().toLowerCase() === c.toLowerCase()} onPress={() => setCategory(c)} color={colors.warning} />
           ))}
         </Row>
-        <Field value={category} onChangeText={setCategory} placeholder="Or type a new one" />
+        <Field value={category} onChangeText={setCategory} placeholder={t('Or type a new one')} />
       </View>
       <Field
-        label="Amount"
+        label={t('Amount')}
         value={amount}
-        onChangeText={(t) => {
-          setAmount(t);
+        onChangeText={(text) => {
+          setAmount(text);
           setError(null);
         }}
         keyboardType="decimal-pad"
@@ -144,29 +145,29 @@ export function ExpenseSheet({ visible, expense, onClose }: { visible: boolean; 
       />
       <View style={{ gap: space.sm }}>
         <Text variant="label" tone="soft">
-          Paid by
+          {t('Paid by')}
         </Text>
         <PaymentMethodPicker value={method} onChange={setMethod} accent={colors.warning} />
         {method === 'cash' && settings.shiftsEnabled ? (
           <Text variant="caption" tone="muted">
-            Cash expenses come out of the open cash drawer.
+            {t('Cash expenses come out of the open cash drawer.')}
           </Text>
         ) : null}
       </View>
       <View style={{ gap: space.sm }}>
         <Text variant="label" tone="soft">
-          When
+          {t('When')}
         </Text>
         <Row style={{ flexWrap: 'wrap' }} gap={6}>
-          <Chip label="Today" selected={when === 'today'} onPress={() => setWhen('today')} />
-          <Chip label="Yesterday" selected={when === 'yesterday'} onPress={() => setWhen('yesterday')} />
-          <Chip label="Another day" icon="calendar" selected={when === 'other'} onPress={() => setWhen('other')} />
+          <Chip label={t('Today')} selected={when === 'today'} onPress={() => setWhen('today')} />
+          <Chip label={t('Yesterday')} selected={when === 'yesterday'} onPress={() => setWhen('yesterday')} />
+          <Chip label={t('Another day')} icon="calendar" selected={when === 'other'} onPress={() => setWhen('other')} />
         </Row>
-        {when === 'other' ? <Field value={other} onChangeText={setOther} placeholder="DD/MM/YYYY" keyboardType="numbers-and-punctuation" /> : null}
+        {when === 'other' ? <Field value={other} onChangeText={setOther} placeholder={t('DD/MM/YYYY')} keyboardType="numbers-and-punctuation" /> : null}
       </View>
       <Row style={{ alignItems: 'flex-start' }}>
-        <Field containerStyle={{ flex: 1 }} label="Paid to (optional)" value={paidTo} onChangeText={setPaidTo} placeholder="e.g. K-Electric" />
-        <Field containerStyle={{ flex: 1 }} label="Note (optional)" value={note} onChangeText={setNote} />
+        <Field containerStyle={{ flex: 1 }} label={t('Paid to (optional)')} value={paidTo} onChangeText={setPaidTo} placeholder={t('e.g. K-Electric')} />
+        <Field containerStyle={{ flex: 1 }} label={t('Note (optional)')} value={note} onChangeText={setNote} />
       </Row>
       {error ? (
         <Text variant="label" tone="danger">

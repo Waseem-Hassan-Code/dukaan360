@@ -35,6 +35,7 @@ import { formatMoney } from '@/lib/money';
 import { entryTitle, reminderText, statementHtml } from '@/lib/statementHtml';
 import { customerWord } from '@/lib/business';
 import { useStaff } from '@/state/staff';
+import { t } from '@/i18n';
 
 const ENTRY_ICON: Record<LedgerEntry['type'], { icon: IconName; color: string }> = {
   sale: { icon: 'receipt-text-outline', color: colors.primary },
@@ -81,7 +82,7 @@ export default function PartyDetail() {
         await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `Statement: ${party.name}` });
       }
     } catch {
-      toast.show('Could not create the statement', 'danger');
+      toast.show(t('Could not create the statement'), 'danger');
     } finally {
       setSharing(false);
     }
@@ -109,27 +110,27 @@ export default function PartyDetail() {
   };
 
   const removeEntry = async (e: LedgerEntry) => {
-    if (!(await staff.allow('accountsEdit', 'Delete a ledger entry'))) return;
+    if (!(await staff.allow('accountsEdit', t('Delete a ledger entry')))) return;
     if (e.refType) return;
     confirm({
-      title: 'Delete this entry?',
-      message: `${entryTitle(e)} of ${formatMoney(Math.abs(e.amount), money)} will be removed and the balance recalculated.`,
-      confirmLabel: 'Delete',
+      title: t('Delete this entry?'),
+      message: t('{entryTitle} of {money} will be removed and the balance recalculated.', { entryTitle: entryTitle(e), money: formatMoney(Math.abs(e.amount), money) }),
+      confirmLabel: t('Delete'),
       tone: 'danger',
       icon: 'trash-can-outline',
     }).then((ok) => {
       if (!ok) return;
       deleteLedgerEntry(db, e.id)
-        .then(() => toast.show('Entry deleted', 'info'))
-        .catch((err: unknown) => toast.show(err instanceof Error ? err.message : 'Could not delete', 'danger'));
+        .then(() => toast.show(t('Entry deleted'), 'info'))
+        .catch((err: unknown) => toast.show(err instanceof Error ? t(err.message) : t('Could not delete'), 'danger'));
     });
   };
 
   if (data && !party) {
     return (
       <ScrollScreen tabBar={false}>
-        <Header title="Account" back />
-        <EmptyState icon="account-question-outline" title="Account not found" />
+        <Header title={t('Account')} back />
+        <EmptyState icon="account-question-outline" title={t('Account not found')} />
       </ScrollScreen>
     );
   }
@@ -141,7 +142,7 @@ export default function PartyDetail() {
         subtitle={
           party
             ? [
-                party.kind === 'supplier' ? 'Supplier' : party.kind === 'both' ? `${customerWord(settings.businessType)} and supplier` : customerWord(settings.businessType),
+                party.kind === 'supplier' ? t('Supplier') : party.kind === 'both' ? t('{customerWord} and supplier', { customerWord: customerWord(settings.businessType) }) : customerWord(settings.businessType),
                 party.area,
                 party.phone,
               ]
@@ -153,7 +154,7 @@ export default function PartyDetail() {
         right={
           <IconButton
             icon="pencil-outline"
-            accessibilityLabel="Edit account"
+            accessibilityLabel={t('Edit account')}
             onPress={() => router.push({ pathname: '/party/edit/[id]', params: { id: String(partyId) } })}
           />
         }
@@ -165,13 +166,13 @@ export default function PartyDetail() {
             <Row>
               <PartyAvatar name={party.name} id={party.id} size={40} />
               <Text variant="label" color="rgba(255,255,255,0.9)" style={{ flex: 1 }}>
-                {side === 'receive' ? `${party.name.split(' ')[0]} owes you` : side === 'pay' ? 'You owe' : 'All settled'}
+                {side === 'receive' ? t('{name} owes you', { name: party.name.split(' ')[0] }) : side === 'pay' ? t('You owe') : t('All settled')}
               </Text>
               {party.priceTier === 'wholesale' && isCustomer ? (
                 <View style={styles.pill}>
                   <Icon name="truck-outline" size={13} color={colors.white} />
                   <Text variant="caption" color={colors.white}>
-                    Wholesale
+                    {t('Wholesale')}
                   </Text>
                 </View>
               ) : null}
@@ -186,8 +187,8 @@ export default function PartyDetail() {
             />
             {party.creditLimit != null ? (
               <Text variant="caption" color="rgba(255,255,255,0.85)">
-                Credit limit {formatMoney(party.creditLimit, money)}
-                {party.balance > party.creditLimit ? ' · over the limit' : ''}
+                {t('Credit limit {money}', { money: formatMoney(party.creditLimit, money) })}
+                {party.balance > party.creditLimit ? t(' · over the limit') : ''}
               </Text>
             ) : null}
           </ClayTint>
@@ -196,7 +197,7 @@ export default function PartyDetail() {
 
       <Animated.View entering={enterItem(1)} style={styles.actions}>
         <ClayButton
-          label="Received"
+          label={t('Received')}
           icon="arrow-bottom-left"
           variant="success"
           onPress={() => router.push({ pathname: '/payment', params: { partyId: String(partyId), direction: 'in' } })}
@@ -204,7 +205,7 @@ export default function PartyDetail() {
           full
         />
         <ClayButton
-          label="Paid"
+          label={t('Paid')}
           icon="arrow-top-right"
           variant="danger"
           onPress={() => router.push({ pathname: '/payment', params: { partyId: String(partyId), direction: 'out' } })}
@@ -214,10 +215,10 @@ export default function PartyDetail() {
       </Animated.View>
 
       <Animated.View entering={enterItem(2)} style={styles.quick}>
-        {isCustomer ? <ClayButton label="New sale" icon="cash-register" variant="neutral" size="sm" onPress={sell} /> : null}
+        {isCustomer ? <ClayButton label={t('New sale')} icon="cash-register" variant="neutral" size="sm" onPress={sell} /> : null}
         {isCustomer ? (
           <ClayButton
-            label="Orders"
+            label={t('Orders')}
             icon="clipboard-list-outline"
             variant="neutral"
             size="sm"
@@ -226,22 +227,22 @@ export default function PartyDetail() {
         ) : null}
         {isSupplier ? (
           <ClayButton
-            label="New purchase"
+            label={t('New purchase')}
             icon="truck-delivery-outline"
             variant="neutral"
             size="sm"
             onPress={() => router.push({ pathname: '/purchase/new', params: { partyId: String(partyId) } })}
           />
         ) : null}
-        <ClayButton label="Statement" icon="file-document-outline" variant="neutral" size="sm" onPress={shareStatement} loading={sharing} />
-        <ClayButton label="Remind" icon="message-text-outline" variant="neutral" size="sm" onPress={remind} />
-        {party?.phone ? <ClayButton label="Call" icon="phone-outline" variant="neutral" size="sm" onPress={call} /> : null}
+        <ClayButton label={t('Statement')} icon="file-document-outline" variant="neutral" size="sm" onPress={shareStatement} loading={sharing} />
+        <ClayButton label={t('Remind')} icon="message-text-outline" variant="neutral" size="sm" onPress={remind} />
+        {party?.phone ? <ClayButton label={t('Call')} icon="phone-outline" variant="neutral" size="sm" onPress={call} /> : null}
       </Animated.View>
 
-      <Text variant="subheading">History</Text>
+      <Text variant="subheading">{t('History')}</Text>
       {data && data.ledger.length === 0 ? (
         <Clay rounded="xl">
-          <EmptyState icon="history" title="No entries yet" message="Sales, purchases and payments for this account appear here." />
+          <EmptyState icon="history" title={t('No entries yet')} message={t('Sales, purchases and payments for this account appear here.')} />
         </Clay>
       ) : null}
       {data?.ledger.map((e, i) => {
@@ -255,7 +256,7 @@ export default function PartyDetail() {
               onPress={tappable ? () => openEntry(e) : undefined}
               onLongPress={deletable ? () => removeEntry(e) : undefined}
               accessibilityLabel={`${entryTitle(e)}, ${formatMoney(Math.abs(e.amount), money)}`}
-              accessibilityHint={deletable ? 'Long press to delete' : tappable ? 'Opens the bill' : undefined}
+              accessibilityHint={deletable ? t('Long press to delete') : tappable ? t('Opens the bill') : undefined}
             >
               <View style={styles.entry}>
                 <View style={[styles.entryIcon, { backgroundColor: `${meta.color}22` }]}>
@@ -279,10 +280,10 @@ export default function PartyDetail() {
                   </Text>
                   <Text variant="caption" tone="muted">
                     {e.runningBalance > 0
-                      ? `${formatMoney(e.runningBalance, money)} to receive`
+                      ? t('{money} to receive', { money: formatMoney(e.runningBalance, money) })
                       : e.runningBalance < 0
-                        ? `${formatMoney(-e.runningBalance, money)} to pay`
-                        : 'Settled'}
+                        ? t('{money} to pay', { money: formatMoney(-e.runningBalance, money) })
+                        : t('Settled')}
                   </Text>
                 </View>
               </View>
@@ -293,13 +294,13 @@ export default function PartyDetail() {
       {data && data.ledger.some((e) => !e.refType) ? (
         <Animated.View entering={enterUp(200)}>
           <Text variant="caption" tone="faint" align="center">
-            The line under each amount is the balance after it. Long-press a payment to delete it.
+            {t('The line under each amount is the balance after it. Long-press a payment to delete it.')}
           </Text>
         </Animated.View>
       ) : null}
       {party?.note ? (
         <Clay rounded="lg" color={colors.surfaceAlt}>
-          <Badge label="Note" icon="note-text-outline" />
+          <Badge label={t('Note')} icon="note-text-outline" />
           <Text variant="body" tone="soft" style={{ marginTop: 6 }}>
             {party.note}
           </Text>

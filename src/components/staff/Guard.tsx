@@ -5,6 +5,7 @@ import { colors, space } from '@/theme';
 import { Clay, ClayButton, Header, IconBlob, ScrollScreen, Text } from '@/components/ui';
 import { useStaff } from '@/state/staff';
 import { PERMISSION_LABELS, type Permission } from '@/lib/permissions';
+import { t } from '@/i18n';
 
 /**
  * Wraps a whole screen that needs a permission. Someone without it sees a
@@ -21,21 +22,21 @@ export function Guard({ perm, title, children }: { perm: Permission; title: stri
       <Clay rounded="xl" style={{ alignItems: 'center', gap: space.md, paddingVertical: space.xl }}>
         <IconBlob name="lock-outline" color={colors.warning} soft={colors.warningSoft} size={64} />
         <Text variant="heading" align="center">
-          Not available for {current?.name ?? 'you'}
+          {current ? t('Not available for {name}', { name: current.name }) : t('Not available for you')}
         </Text>
         <Text variant="body" tone="soft" align="center">
-          “{PERMISSION_LABELS[perm]}” is for managers or the owner.
+          {t('“{what}” is for managers or the owner.', { what: t(PERMISSION_LABELS[perm]) })}
         </Text>
         <View style={{ alignSelf: 'stretch', gap: space.sm }}>
           <ClayButton
-            label="Ask for approval"
+            label={t('Ask for approval')}
             icon="shield-key-outline"
             onPress={async () => {
-              if (await allow(perm, `Open ${title}`)) setApproved(true);
+              if (await allow(perm, t('Open {title}', { title }))) setApproved(true);
             }}
             full
           />
-          <ClayButton label="Go back" variant="ghost" onPress={() => router.back()} />
+          <ClayButton label={t('Go back')} variant="ghost" onPress={() => router.back()} />
         </View>
       </Clay>
     </ScrollScreen>

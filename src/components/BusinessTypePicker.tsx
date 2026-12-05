@@ -6,6 +6,7 @@ import { ClayButton, Field, Icon, PressableScale, Sheet, Text, type IconName } f
 import { useSettings } from '@/state/settings';
 import { successFeedback } from '@/state/feedback';
 import { BUSINESS_TYPES, type BusinessType } from '@/lib/business';
+import { t } from '@/i18n';
 
 function Choice({
   icon,
@@ -70,16 +71,16 @@ export function BusinessTypePicker({
       <Choice
         icon="storefront-outline"
         color={colors.primary}
-        title="I run a shop"
-        description="Convenience store, grocery, pharmacy, mart or any retail shop."
+        title={t('I run a shop')}
+        description={t('Convenience store, grocery, pharmacy, mart or any retail shop.')}
         selected={value === 'retail'}
         onPress={() => onChange('retail')}
       />
       <Choice
         icon="truck-outline"
         color={colors.teal}
-        title="I'm a wholesaler"
-        description="You sell in bulk to other shops."
+        title={t('I\'m a wholesaler')}
+        description={t('You sell in bulk to other shops.')}
         selected={wholesaleSide}
         onPress={() => {
           if (!wholesaleSide) onChange('wholesale');
@@ -88,33 +89,33 @@ export function BusinessTypePicker({
       {wholesaleSide ? (
         <Animated.View entering={enterUp()} style={styles.sub}>
           <Text variant="label" tone="soft">
-            Which describes you?
+            {t('Which describes you?')}
           </Text>
           <Choice
             icon="warehouse"
             color={colors.teal}
-            title={BUSINESS_TYPES.wholesale.label}
-            description={BUSINESS_TYPES.wholesale.description}
+            title={t(BUSINESS_TYPES.wholesale.label)}
+            description={t(BUSINESS_TYPES.wholesale.description)}
             selected={value === 'wholesale'}
             onPress={() => onChange('wholesale')}
           />
           <Choice
             icon="truck-delivery-outline"
             color={colors.plum}
-            title={BUSINESS_TYPES.distributor.label}
-            description={BUSINESS_TYPES.distributor.description}
+            title={t(BUSINESS_TYPES.distributor.label)}
+            description={t(BUSINESS_TYPES.distributor.description)}
             selected={value === 'distributor'}
             onPress={() => onChange('distributor')}
           />
           {value === 'distributor' ? (
             <Animated.View entering={enterUp()}>
               <Field
-                label="Brands or companies you distribute"
+                label={t('Brands or companies you distribute')}
                 value={brands}
                 onChangeText={onBrandsChange}
-                placeholder="e.g. Nestlé, Sufi, Unilever"
+                placeholder={t('e.g. Nestlé, Sufi, Unilever')}
                 icon="tag-multiple-outline"
-                hint="Shown on your bills. You can change it later."
+                hint={t('Shown on your bills. You can change it later.')}
               />
             </Animated.View>
           ) : null}
@@ -138,11 +139,11 @@ export function BusinessTypeSheet({ visible, onClose }: { visible: boolean; onCl
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="Type of business"
-      subtitle="Sets defaults such as retail or wholesale prices at the till"
+      title={t('Type of business')}
+      subtitle={t('Sets defaults such as retail or wholesale prices at the till')}
       footer={
         <ClayButton
-          label="Save"
+          label={t('Save')}
           icon="check"
           full
           disabled={!type}

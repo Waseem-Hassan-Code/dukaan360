@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { coloredShadow, colors, DURATION, EASING, radius, shadows, space, SPRING } from '@/theme';
+import { coloredShadow, colors, DURATION, EASING, radius, shadows, space, SPRING, sh } from '@/theme';
 import { PressableScale } from './PressableScale';
 import { Icon, type IconName } from './Clay';
 import { Text } from './Text';
 import { tapFeedback } from '@/state/feedback';
+import { t, DIR } from '@/i18n';
 
 /* ───────────── Chip ───────────── */
 
@@ -93,7 +94,7 @@ export function Segmented<T extends string>({
     x.value = withSpring(index * segW, SPRING.snappy);
   }, [index, segW, x]);
 
-  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
+  const thumb = useAnimatedStyle(() => ({ transform: [{ translateX: x.value * DIR }] }));
 
   return (
     <View
@@ -174,13 +175,13 @@ export function Stepper({
   );
   return (
     <View style={styles.stepper}>
-      {btn(value - step <= min ? 'trash-can-outline' : 'minus', -step, 'Decrease')}
+      {btn(value - step <= min ? 'trash-can-outline' : 'minus', -step, t('Decrease'))}
       <Animated.View style={[{ minWidth: compact ? 28 : 36, alignItems: 'center' }, numStyle]}>
         <Text variant="bodyStrong" style={{ fontVariant: ['tabular-nums'] }}>
           {value}
         </Text>
       </Animated.View>
-      {btn('plus', step, 'Increase')}
+      {btn('plus', step, t('Increase'))}
     </View>
   );
 }
@@ -198,12 +199,12 @@ export function ClaySwitch({
   color?: string;
   accessibilityLabel: string;
 }) {
-  const t = useSharedValue(value ? 1 : 0);
+  const k = useSharedValue(value ? 1 : 0);
   useEffect(() => {
-    t.value = withTiming(value ? 1 : 0, { duration: DURATION.medium1, easing: EASING.standard });
-  }, [value, t]);
-  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: t.value * 22 }] }));
-  const fill = useAnimatedStyle(() => ({ opacity: t.value }));
+    k.value = withTiming(value ? 1 : 0, { duration: DURATION.medium1, easing: EASING.standard });
+  }, [value, k]);
+  const knob = useAnimatedStyle(() => ({ transform: [{ translateX: k.value * 22 * DIR }] }));
+  const fill = useAnimatedStyle(() => ({ opacity: k.value }));
   return (
     <PressableScale
       accessibilityRole="switch"
@@ -320,7 +321,7 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     backgroundColor: colors.white,
-    boxShadow: '2px 3px 6px rgba(120, 92, 70, 0.3), inset -2px -2px 4px rgba(120, 92, 70, 0.12)',
+    boxShadow: `2px 3px 6px ${sh(0.3)}, inset -2px -2px 4px rgba(120, 92, 70, 0.12)`,
   },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
   listIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },

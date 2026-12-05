@@ -34,15 +34,16 @@ import { billStatus } from '@/lib/credit';
 import { dayKey, formatTime, rangeBounds, relativeDayLabel, type RangeKey } from '@/lib/dates';
 import { formatMoney, formatQty } from '@/lib/money';
 import { PAYMENT_LABELS } from '@/lib/receiptHtml';
+import { t, tn } from '@/i18n';
 
 type Tab = 'sales' | 'purchases' | 'payments' | 'returns';
 
 const RANGES: Array<{ value: RangeKey; label: string }> = [
-  { value: 'today', label: 'Today' },
-  { value: 'yesterday', label: 'Yesterday' },
-  { value: '7d', label: '7 days' },
-  { value: '30d', label: '30 days' },
-  { value: 'all', label: 'All' },
+  { value: 'today', label: t('Today') },
+  { value: 'yesterday', label: t('Yesterday') },
+  { value: '7d', label: t('7 days') },
+  { value: '30d', label: t('30 days') },
+  { value: 'all', label: t('All') },
 ];
 
 /** One row in any of the three lists. */
@@ -58,6 +59,13 @@ type Item = {
   amount: number;
   amountColor?: string;
   onPress: () => void;
+};
+
+const EMPTY_TEXT: Record<Tab, string> = {
+  sales: t('No sales in this period'),
+  purchases: t('No purchases in this period'),
+  payments: t('No payments in this period'),
+  returns: t('No returns in this period'),
 };
 
 export default function Activity() {
@@ -87,13 +95,13 @@ export default function Activity() {
             title: s.number,
             badge:
               status === 'unpaid'
-                ? { label: 'On credit', tone: 'danger' }
+                ? { label: t('On credit'), tone: 'danger' }
                 : status === 'partial'
-                  ? { label: 'Part paid', tone: 'warning' }
+                  ? { label: t('Part paid'), tone: 'warning' }
                   : s.kind === 'wholesale'
-                    ? { label: 'Wholesale', tone: 'teal' }
+                    ? { label: t('Wholesale'), tone: 'teal' }
                     : undefined,
-            subtitle: [formatTime(s.createdAt, locale), s.partyName ?? s.customerName, PAYMENT_LABELS[s.paymentMethod], `${formatQty(s.itemCount)} items`]
+            subtitle: [formatTime(s.createdAt, locale), s.partyName ?? s.customerName, t(PAYMENT_LABELS[s.paymentMethod]), tn('{count} item', '{count} items', s.itemCount, { count: formatQty(s.itemCount) })]
               .filter(Boolean)
               .join(' · '),
             amount: s.total,
@@ -111,8 +119,8 @@ export default function Activity() {
             color: colors.teal,
             soft: colors.tealSoft,
             title: p.partyName,
-            badge: status === 'unpaid' ? { label: 'On credit', tone: 'danger' } : status === 'partial' ? { label: 'Part paid', tone: 'warning' } : undefined,
-            subtitle: [formatTime(p.createdAt, locale), p.number, p.supplierRef ? `bill ${p.supplierRef}` : null, `${formatQty(p.itemCount)} items`]
+            badge: status === 'unpaid' ? { label: t('On credit'), tone: 'danger' } : status === 'partial' ? { label: t('Part paid'), tone: 'warning' } : undefined,
+            subtitle: [formatTime(p.createdAt, locale), p.number, p.supplierRef ? t('bill {ref}', { ref: p.supplierRef }) : null, tn('{count} item', '{count} items', p.itemCount, { count: formatQty(p.itemCount) })]
               .filter(Boolean)
               .join(' · '),
             amount: p.total,
@@ -127,8 +135,8 @@ export default function Activity() {
           icon: r.side === 'sale' ? 'keyboard-return' : 'truck-fast-outline',
           color: colors.plum,
           soft: colors.plumSoft,
-          title: r.partyName ?? (r.side === 'sale' ? 'Walk-in customer' : 'Supplier'),
-          badge: r.side === 'purchase' ? { label: 'To supplier', tone: 'teal' } : undefined,
+          title: r.partyName ?? (r.side === 'sale' ? t('Walk-in customer') : t('Supplier')),
+          badge: r.side === 'purchase' ? { label: t('To supplier'), tone: 'teal' } : undefined,
           subtitle: [formatTime(r.createdAt, locale), r.number, r.saleNumber ?? r.purchaseNumber, r.reason].filter(Boolean).join(' · '),
           amount: r.total,
           amountColor: colors.plum,
@@ -148,8 +156,8 @@ export default function Activity() {
             title: p.partyName,
             subtitle: [
               formatTime(p.createdAt, locale),
-              p.direction === 'in' ? 'Received' : 'Paid',
-              p.method ? PAYMENT_LABELS[p.method] : null,
+              p.direction === 'in' ? t('Received') : t('Paid'),
+              p.method ? t(PAYMENT_LABELS[p.method]) : null,
               p.refNumber ? `with ${p.refNumber}` : null,
               p.note,
             ]
@@ -188,49 +196,49 @@ export default function Activity() {
   const stats =
     tab === 'returns'
       ? [
-          { label: 'From customers', value: (data?.items ?? []).filter((x) => x.icon === 'keyboard-return').reduce((a, x) => a + x.amount, 0), f: compact, color: colors.plum },
-          { label: 'To suppliers', value: (data?.items ?? []).filter((x) => x.icon !== 'keyboard-return').reduce((a, x) => a + x.amount, 0), f: compact, color: colors.teal },
-          { label: 'Returns', value: data?.items.length ?? 0, f: (v: number) => String(v), color: undefined },
+          { label: t('From customers'), value: (data?.items ?? []).filter((x) => x.icon === 'keyboard-return').reduce((a, x) => a + x.amount, 0), f: compact, color: colors.plum },
+          { label: t('To suppliers'), value: (data?.items ?? []).filter((x) => x.icon !== 'keyboard-return').reduce((a, x) => a + x.amount, 0), f: compact, color: colors.teal },
+          { label: t('Returns'), value: data?.items.length ?? 0, f: (v: number) => String(v), color: undefined },
         ]
       : tab === 'payments'
       ? [
-          { label: 'Money in', value: f?.received ?? 0, f: compact, color: colors.success },
-          { label: 'Money out', value: f?.paidOut ?? 0, f: compact, color: colors.danger },
-          { label: 'Net', value: (f?.received ?? 0) - (f?.paidOut ?? 0), f: compact, color: undefined },
+          { label: t('Money in'), value: f?.received ?? 0, f: compact, color: colors.success },
+          { label: t('Money out'), value: f?.paidOut ?? 0, f: compact, color: colors.danger },
+          { label: t('Net'), value: (f?.received ?? 0) - (f?.paidOut ?? 0), f: compact, color: undefined },
         ]
       : tab === 'purchases'
         ? [
-            { label: 'Purchases', value: (data?.items ?? []).reduce((a, x) => a + x.amount, 0), f: compact, color: undefined },
-            { label: 'Bills', value: data?.items.length ?? 0, f: (v: number) => String(v), color: undefined },
-            { label: 'Paid out', value: f?.paidOut ?? 0, f: compact, color: colors.danger },
+            { label: t('Purchases'), value: (data?.items ?? []).reduce((a, x) => a + x.amount, 0), f: compact, color: undefined },
+            { label: t('Bills'), value: data?.items.length ?? 0, f: (v: number) => String(v), color: undefined },
+            { label: t('Paid out'), value: f?.paidOut ?? 0, f: compact, color: colors.danger },
           ]
         : [
-            { label: 'Revenue', value: s?.revenue ?? 0, f: compact, color: undefined },
-            { label: 'On credit', value: f?.soldOnCredit ?? 0, f: compact, color: colors.danger },
-            { label: 'Profit', value: s?.profit ?? 0, f: compact, color: colors.success },
+            { label: t('Revenue'), value: s?.revenue ?? 0, f: compact, color: undefined },
+            { label: t('On credit'), value: f?.soldOnCredit ?? 0, f: compact, color: colors.danger },
+            { label: t('Profit'), value: s?.profit ?? 0, f: compact, color: colors.success },
           ];
 
   const header = (
     <View style={{ gap: space.md }}>
       <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
         <Header
-          title="Activity"
-          subtitle="Sales, purchases and payments"
+          title={t('Activity')}
+          subtitle={t('Sales, purchases and payments')}
           right={
             <IconButton
               icon="truck-delivery-outline"
               tint={colors.teal}
-              accessibilityLabel="New purchase"
+              accessibilityLabel={t('New purchase')}
               onPress={() => router.push('/purchase/new')}
             />
           }
         />
         <Segmented<Tab>
           options={[
-            { value: 'sales', label: 'Sales', icon: 'receipt-text-outline' },
-            { value: 'purchases', label: 'Purchases', icon: 'truck-delivery-outline' },
-            { value: 'payments', label: 'Payments', icon: 'swap-horizontal' },
-            { value: 'returns', label: 'Returns', icon: 'keyboard-return' },
+            { value: 'sales', label: t('Sales'), icon: 'receipt-text-outline' },
+            { value: 'purchases', label: t('Purchases'), icon: 'truck-delivery-outline' },
+            { value: 'payments', label: t('Payments'), icon: 'swap-horizontal' },
+            { value: 'returns', label: t('Returns'), icon: 'keyboard-return' },
           ]}
           value={tab}
           onChange={setTab}
@@ -241,12 +249,12 @@ export default function Activity() {
           onChangeText={setSearch}
           placeholder={
             tab === 'sales'
-              ? 'Receipt number or customer'
+              ? t('Receipt number or customer')
               : tab === 'purchases'
-                ? 'Supplier, number or bill no.'
+                ? t('Supplier, number or bill no.')
                 : tab === 'returns'
-                  ? 'Return or bill number, account'
-                  : 'Account name'
+                  ? t('Return or bill number, account')
+                  : t('Account name')
           }
           icon="magnify"
           autoCorrect={false}
@@ -289,7 +297,7 @@ export default function Activity() {
             </Text>
             <Text variant="label" tone="muted">
               {tab === 'payments'
-                ? `${section.data.length} payment${section.data.length === 1 ? '' : 's'}`
+                ? tn('{count} payment', '{count} payments', section.data.length)
                 : formatMoney(section.total, money)}
             </Text>
           </Row>
@@ -323,17 +331,17 @@ export default function Activity() {
               icon={
                 tab === 'sales' ? 'receipt-text-outline' : tab === 'purchases' ? 'truck-delivery-outline' : tab === 'returns' ? 'keyboard-return' : 'swap-horizontal'
               }
-              title={search ? 'Nothing matches' : `No ${tab} in this period`}
+              title={search ? t('Nothing matches') : EMPTY_TEXT[tab]}
               message={
                 tab === 'purchases'
-                  ? 'Record stock you receive from suppliers, paid or on credit.'
+                  ? t('Record stock you receive from suppliers, paid or on credit.')
                   : tab === 'returns'
-                    ? 'Open a receipt or purchase and tap Return, or start one from Home.'
+                    ? t('Open a receipt or purchase and tap Return, or start one from Home.')
                     : tab === 'payments'
-                    ? 'Money received from customers and paid to suppliers shows here.'
-                    : 'Completed sales appear here with their receipts.'
+                    ? t('Money received from customers and paid to suppliers shows here.')
+                    : t('Completed sales appear here with their receipts.')
               }
-              action={tab === 'purchases' && !search ? 'New purchase' : undefined}
+              action={tab === 'purchases' && !search ? t('New purchase') : undefined}
               onAction={() => router.push('/purchase/new')}
             />
           ) : null

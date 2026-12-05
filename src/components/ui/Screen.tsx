@@ -3,11 +3,12 @@ import { ScrollView, StyleSheet, View, type ScrollViewProps, type StyleProp, typ
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import { colors, enterUp, space } from '@/theme';
+import { colors, enterUp, space, hl } from '@/theme';
 import { Icon, type IconName } from './Clay';
 import { Text } from './Text';
 import { Page } from './Backdrop';
 import { ClayButton, IconButton } from './ClayButton';
+import { t } from '@/i18n';
 
 export const TAB_BAR_SPACE = 104;
 
@@ -75,7 +76,7 @@ export function Header({
   return (
     <Animated.View entering={enterUp()} style={styles.header}>
       {back ? (
-        <IconButton icon="arrow-left" size={42} onPress={() => router.back()} accessibilityLabel="Back" />
+        <IconButton icon="arrow-left" size={42} onPress={() => router.back()} accessibilityLabel={t('Back')} />
       ) : null}
       <View style={{ flex: 1 }}>
         <Text variant="title" accessibilityRole="header" numberOfLines={2}>
@@ -148,7 +149,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     boxShadow:
-      '8px 12px 24px rgba(232, 103, 58, 0.18), inset -6px -8px 14px rgba(194, 78, 36, 0.14), inset 6px 6px 12px rgba(255, 255, 255, 0.9)',
+      `8px 12px 24px rgba(232, 103, 58, 0.18), inset -6px -8px 14px rgba(194, 78, 36, 0.14), inset 6px 6px 12px ${hl(0.9)}`,
     marginBottom: space.sm,
   },
 });

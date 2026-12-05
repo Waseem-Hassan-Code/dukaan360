@@ -3,14 +3,15 @@ import { colors, radius, shadows, space } from '@/theme';
 import { Icon, PressableScale, Text, type IconName } from '@/components/ui';
 import { tapFeedback } from '@/state/feedback';
 import type { PaymentMethod } from '@/db/types';
+import { t } from '@/i18n';
 
 export const PAYMENT_METHODS: Array<{ value: PaymentMethod; label: string; icon: IconName }> = [
-  { value: 'cash', label: 'Cash', icon: 'cash' },
-  { value: 'card', label: 'Card', icon: 'credit-card-outline' },
-  { value: 'mobile', label: 'Mobile wallet', icon: 'cellphone' },
-  { value: 'bank', label: 'Bank transfer', icon: 'bank-outline' },
-  { value: 'cheque', label: 'Cheque', icon: 'checkbook' },
-  { value: 'other', label: 'Other', icon: 'dots-horizontal-circle-outline' },
+  { value: 'cash', label: t('Cash'), icon: 'cash' },
+  { value: 'card', label: t('Card'), icon: 'credit-card-outline' },
+  { value: 'mobile', label: t('Mobile wallet'), icon: 'cellphone' },
+  { value: 'bank', label: t('Bank transfer'), icon: 'bank-outline' },
+  { value: 'cheque', label: t('Cheque'), icon: 'checkbook' },
+  { value: 'other', label: t('Other'), icon: 'dots-horizontal-circle-outline' },
 ];
 
 export function PaymentMethodPicker({

@@ -39,15 +39,16 @@ import { formatDateTime } from '@/lib/dates';
 import { formatPackQty } from '@/lib/packs';
 import { parseExpiryInput } from '@/lib/expiry';
 import { Guard } from '@/components/staff/Guard';
+import { t } from '@/i18n';
 
 const REASON_LABEL: Record<StockReason, string> = {
-  opening: 'Opening stock',
-  sale: 'Sold',
-  received: 'Received',
-  damaged: 'Damaged / expired',
-  count: 'Stock count',
-  returned: 'Returned',
-  adjustment: 'Correction',
+  opening: t('Opening stock'),
+  sale: t('Sold'),
+  received: t('Received'),
+  damaged: t('Damaged / expired'),
+  count: t('Stock count'),
+  returned: t('Returned'),
+  adjustment: t('Correction'),
 };
 
 type Form = {
@@ -203,16 +204,16 @@ function ProductEditorInner() {
     const opening = form.opening.trim() ? parseQty(form.opening) : 0;
     const reorder = form.reorder.trim() ? parseQty(form.reorder) : 0;
     const tax = form.customTax ? parseQty(form.taxRate) : null;
-    if (!form.name.trim()) e.name = 'Name is required';
-    if (retail == null || retail < 0) e.retail = 'Enter the selling price';
-    if (cost == null || cost < 0) e.cost = 'Enter a valid cost';
-    if (form.wholesale.trim() && (wholesale == null || wholesale < 0)) e.wholesale = 'Enter a valid price';
-    if (wsMin == null || wsMin < 0) e.wsMin = 'Enter a valid quantity';
-    if (opening == null) e.opening = 'Enter a valid quantity';
-    if (reorder == null || reorder < 0) e.reorder = 'Enter a valid quantity';
-    if (form.customTax && (tax == null || tax < 0 || tax > 100)) e.taxRate = 'Enter 0–100';
+    if (!form.name.trim()) e.name = t('Name is required');
+    if (retail == null || retail < 0) e.retail = t('Enter the selling price');
+    if (cost == null || cost < 0) e.cost = t('Enter a valid cost');
+    if (form.wholesale.trim() && (wholesale == null || wholesale < 0)) e.wholesale = t('Enter a valid price');
+    if (wsMin == null || wsMin < 0) e.wsMin = t('Enter a valid quantity');
+    if (opening == null) e.opening = t('Enter a valid quantity');
+    if (reorder == null || reorder < 0) e.reorder = t('Enter a valid quantity');
+    if (form.customTax && (tax == null || tax < 0 || tax > 100)) e.taxRate = t('Enter 0–100');
     const openingExpiry = form.openingExpiry.trim() ? parseExpiryInput(form.openingExpiry) : null;
-    if (form.openingExpiry.trim() && !openingExpiry) e.openingExpiry = 'Like 31/03/2027 or 03/2027';
+    if (form.openingExpiry.trim() && !openingExpiry) e.openingExpiry = t('Like 31/03/2027 or 03/2027');
     if (Object.keys(e).length) {
       warningFeedback();
       setErrors(e);
@@ -248,10 +249,10 @@ function ProductEditorInner() {
       if (isNew) await createProduct(db, input, opening ?? 0, packsParsed.packs, batch);
       else if (productId) await updateProduct(db, productId, input, packsParsed.packs);
       successFeedback();
-      toast.show(isNew ? 'Product added' : 'Product saved');
+      toast.show(isNew ? t('Product added') : t('Product saved'));
       router.back();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Could not save';
+      const msg = err instanceof Error ? t(err.message) : t('Could not save');
       if (/barcode/i.test(msg) && !/pack|carton|box|uses barcode \d/i.test(msg)) setErrors({ barcode: msg });
       else toast.show(msg, 'danger');
       warningFeedback();
@@ -263,15 +264,15 @@ function ProductEditorInner() {
   const remove = async () => {
     if (!productId) return;
     const ok = await confirm({
-      title: 'Remove this product?',
-      message: 'Products with past sales are archived so receipts stay complete.',
-      confirmLabel: 'Remove',
+      title: t('Remove this product?'),
+      message: t('Products with past sales are archived so receipts stay complete.'),
+      confirmLabel: t('Remove'),
       tone: 'danger',
       icon: 'trash-can-outline',
     });
     if (!ok) return;
     const r = await removeProduct(db, productId);
-    toast.show(r === 'archived' ? 'Product archived' : 'Product deleted', 'info');
+    toast.show(r === 'archived' ? t('Product archived') : t('Product deleted'), 'info');
     router.back();
   };
 
@@ -284,7 +285,7 @@ function ProductEditorInner() {
   };
 
   const kind = form.barcode ? barcodeKind(form.barcode) : null;
-  const defaultTax = settings.taxEnabled ? `${settings.taxLabel} ${formatPercent(settings.taxRate)}` : 'No tax';
+  const defaultTax = settings.taxEnabled ? `${t(settings.taxLabel)} ${formatPercent(settings.taxRate)}` : t('No tax');
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -295,9 +296,9 @@ function ProductEditorInner() {
         showsVerticalScrollIndicator={false}
       >
         <Header
-          title={isNew ? 'New product' : 'Edit product'}
+          title={isNew ? t('New product') : t('Edit product')}
           back
-          right={!isNew ? <IconButton icon="trash-can-outline" color={colors.danger} accessibilityLabel="Remove product" onPress={remove} /> : null}
+          right={!isNew ? <IconButton icon="trash-can-outline" color={colors.danger} accessibilityLabel={t('Remove product')} onPress={remove} /> : null}
         />
 
         {!isNew && product ? (
@@ -306,10 +307,10 @@ function ProductEditorInner() {
               <Row>
                 <View style={{ flex: 1 }}>
                   <Text variant="label" tone="muted">
-                    In stock
+                    {t('In stock')}
                   </Text>
                   <Text variant="title">
-                    {product.trackStock ? `${formatQty(product.stockQty)} ${product.unit}` : 'Not tracked'}
+                    {product.trackStock ? `${formatQty(product.stockQty)} ${product.unit}` : t('Not tracked')}
                   </Text>
                   {product.trackStock && product.packs.length > 0 && product.stockQty > 0 ? (
                     <Text variant="caption" tone="muted">
@@ -318,12 +319,12 @@ function ProductEditorInner() {
                   ) : null}
                 </View>
                 {product.trackStock ? (
-                  <ClayButton label="Adjust" icon="swap-vertical" variant="neutral" size="sm" onPress={() => setStockOpen(true)} />
+                  <ClayButton label={t('Adjust')} icon="swap-vertical" variant="neutral" size="sm" onPress={() => setStockOpen(true)} />
                 ) : null}
               </Row>
               <Row style={{ flexWrap: 'wrap' }}>
                 <ClayButton
-                  label="Print labels"
+                  label={t('Print labels')}
                   icon="tag-multiple-outline"
                   variant="ghost"
                   size="sm"
@@ -340,7 +341,7 @@ function ProductEditorInner() {
                 </>
               ) : null}
               {product.trackStock && product.stockQty <= product.reorderLevel ? (
-                <Badge label={product.stockQty <= 0 ? 'Out of stock' : 'Below reorder level'} tone={product.stockQty <= 0 ? 'danger' : 'warning'} icon="alert" />
+                <Badge label={product.stockQty <= 0 ? t('Out of stock') : t('Below reorder level')} tone={product.stockQty <= 0 ? 'danger' : 'warning'} icon="alert" />
               ) : null}
               {movements && movements.length > 0 ? (
                 <View style={{ gap: 2 }}>
@@ -368,20 +369,20 @@ function ProductEditorInner() {
 
         <Animated.View entering={enterItem(1)}>
           <Clay rounded="xl" style={styles.card}>
-            <Text variant="subheading">Details</Text>
-            <Field label="Name" value={form.name} onChangeText={(t) => set('name', t)} placeholder="e.g. Mineral Water 1.5 L" error={errors.name} autoFocus={isNew && !params.barcode} />
+            <Text variant="subheading">{t('Details')}</Text>
+            <Field label={t('Name')} value={form.name} onChangeText={(text) => set('name', text)} placeholder={t('e.g. Mineral Water 1.5 L')} error={errors.name} autoFocus={isNew && !params.barcode} />
             <Field
-              label="Barcode"
+              label={t('Barcode')}
               value={form.barcode}
-              onChangeText={(t) => set('barcode', t)}
-              placeholder="Scan, type or generate"
+              onChangeText={(text) => set('barcode', text)}
+              placeholder={t('Scan, type or generate')}
               keyboardType="number-pad"
               error={errors.barcode}
               hint={
                 kind === 'other' && form.barcode
-                  ? 'Not a standard EAN/UPC code. It will still work for scanning.'
+                  ? t('Not a standard EAN/UPC code. It will still work for scanning.')
                   : kind && kind !== 'other'
-                    ? `${kind.toUpperCase().replace('UPCA', 'UPC-A').replace('EAN', 'EAN-')} · valid`
+                    ? t('{format} · valid', { format: kind.toUpperCase().replace('UPCA', 'UPC-A').replace('EAN', 'EAN-') })
                     : undefined
               }
               right={
@@ -389,10 +390,10 @@ function ProductEditorInner() {
                   <IconButton
                     icon="barcode-scan"
                     size={36}
-                    accessibilityLabel="Scan barcode"
+                    accessibilityLabel={t('Scan barcode')}
                     onPress={() => router.push({ pathname: '/scanner', params: { mode: 'pick', target: 'product' } })}
                   />
-                  <IconButton icon="auto-fix" size={36} accessibilityLabel="Generate in-store barcode" onPress={generate} />
+                  <IconButton icon="auto-fix" size={36} accessibilityLabel={t('Generate in-store barcode')} onPress={generate} />
                 </Row>
               }
             />
@@ -401,22 +402,22 @@ function ProductEditorInner() {
                 <BarcodeView code={form.barcode} />
               </Animated.View>
             ) : null}
-            <Field label="SKU / item code (optional)" value={form.sku} onChangeText={(t) => set('sku', t)} autoCapitalize="characters" />
+            <Field label={t('SKU / item code (optional)')} value={form.sku} onChangeText={(text) => set('sku', text)} autoCapitalize="characters" />
             <View style={{ gap: space.sm }}>
               <Text variant="label" tone="soft">
-                Category
+                {t('Category')}
               </Text>
               <Row style={{ flexWrap: 'wrap' }}>
-                <Chip label="None" selected={form.categoryId == null} onPress={() => set('categoryId', null)} />
+                <Chip label={t('None')} selected={form.categoryId == null} onPress={() => set('categoryId', null)} />
                 {categories?.map((c) => (
                   <Chip key={c.id} label={c.name} dot={c.color} color={c.color} selected={form.categoryId === c.id} onPress={() => set('categoryId', c.id)} />
                 ))}
-                <Chip label="New" icon="plus" onPress={() => setCatOpen(true)} />
+                <Chip label={t('New')} icon="plus" onPress={() => setCatOpen(true)} />
               </Row>
             </View>
             <View style={{ gap: space.sm }}>
               <Text variant="label" tone="soft">
-                Sold by
+                {t('Sold by')}
               </Text>
               <Row style={{ flexWrap: 'wrap' }}>
                 {UNITS.map((u) => (
@@ -429,14 +430,14 @@ function ProductEditorInner() {
 
         <Animated.View entering={enterItem(2)}>
           <Clay rounded="xl" style={styles.card}>
-            <Text variant="subheading">Pricing</Text>
+            <Text variant="subheading">{t('Pricing')}</Text>
             <Row style={{ alignItems: 'flex-start' }}>
-              <Field containerStyle={{ flex: 1 }} label="Cost price" value={form.cost} onChangeText={(t) => set('cost', t)} keyboardType="decimal-pad" error={errors.cost} placeholder="0" />
-              <Field containerStyle={{ flex: 1 }} label="Retail price" value={form.retail} onChangeText={(t) => set('retail', t)} keyboardType="decimal-pad" error={errors.retail} placeholder="0" />
+              <Field containerStyle={{ flex: 1 }} label={t('Cost price')} value={form.cost} onChangeText={(text) => set('cost', text)} keyboardType="decimal-pad" error={errors.cost} placeholder="0" />
+              <Field containerStyle={{ flex: 1 }} label={t('Retail price')} value={form.retail} onChangeText={(text) => set('retail', text)} keyboardType="decimal-pad" error={errors.retail} placeholder="0" />
             </Row>
             {margin ? (
               <Badge
-                label={`Margin ${formatMoney(margin.amount, money)} (${formatPercent(margin.pct)})`}
+                label={t('Margin {money} ({percent})', { money: formatMoney(margin.amount, money), percent: formatPercent(margin.pct) })}
                 tone={margin.amount < 0 ? 'danger' : 'success'}
                 icon="trending-up"
               />
@@ -444,30 +445,29 @@ function ProductEditorInner() {
             <Divider />
             <Row>
               <Text variant="bodyStrong" style={{ flex: 1 }}>
-                Wholesale
+                {t('Wholesale')}
               </Text>
-              <Badge label="Bulk tier" tone="teal" icon="truck-outline" />
+              <Badge label={t('Bulk tier')} tone="teal" icon="truck-outline" />
             </Row>
             <Row style={{ alignItems: 'flex-start' }}>
-              <Field containerStyle={{ flex: 1 }} label="Wholesale price" value={form.wholesale} onChangeText={(t) => set('wholesale', t)} keyboardType="decimal-pad" error={errors.wholesale} placeholder="Optional" />
-              <Field containerStyle={{ flex: 1 }} label="From quantity" value={form.wsMin} onChangeText={(t) => set('wsMin', t)} keyboardType="decimal-pad" error={errors.wsMin} placeholder="e.g. 12" suffix={form.unit} />
+              <Field containerStyle={{ flex: 1 }} label={t('Wholesale price')} value={form.wholesale} onChangeText={(text) => set('wholesale', text)} keyboardType="decimal-pad" error={errors.wholesale} placeholder={t('Optional')} />
+              <Field containerStyle={{ flex: 1 }} label={t('From quantity')} value={form.wsMin} onChangeText={(text) => set('wsMin', text)} keyboardType="decimal-pad" error={errors.wsMin} placeholder={t('e.g. 12')} suffix={form.unit} />
             </Row>
             <Text variant="caption" tone="muted">
-              Wholesale sales always get the wholesale price. Retail customers get it too when they buy at least the
-              "from quantity" (leave empty to keep it for wholesale only).
+              {t('Wholesale sales always get the wholesale price. Retail customers get it too when they buy at least the "from quantity" (leave empty to keep it for wholesale only).')}
             </Text>
             <Divider />
             <Row>
               <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong">Own tax rate</Text>
+                <Text variant="bodyStrong">{t('Own tax rate')}</Text>
                 <Text variant="caption" tone="muted">
-                  Off = default ({defaultTax})
+                  {t('Off = default ({defaultTax})', { defaultTax })}
                 </Text>
               </View>
-              <ClaySwitch value={form.customTax} onChange={(v) => set('customTax', v)} accessibilityLabel="Use own tax rate" />
+              <ClaySwitch value={form.customTax} onChange={(v) => set('customTax', v)} accessibilityLabel={t('Use own tax rate')} />
             </Row>
             {form.customTax ? (
-              <Field label="Tax rate" value={form.taxRate} onChangeText={(t) => set('taxRate', t)} keyboardType="decimal-pad" suffix="%" placeholder="0 for tax-free" error={errors.taxRate} />
+              <Field label={t('Tax rate')} value={form.taxRate} onChangeText={(text) => set('taxRate', text)} keyboardType="decimal-pad" suffix="%" placeholder={t('0 for tax-free')} error={errors.taxRate} />
             ) : null}
           </Clay>
         </Animated.View>
@@ -475,9 +475,9 @@ function ProductEditorInner() {
         <Animated.View entering={enterItem(3)}>
           <Clay rounded="xl" style={styles.card}>
             <View>
-              <Text variant="subheading">Cartons & packs</Text>
+              <Text variant="subheading">{t('Cartons & packs')}</Text>
               <Text variant="caption" tone="muted">
-                Sell or buy a carton, box or dozen of this {form.unit} in one go. Stock is still counted in {form.unit}.
+                {t('Sell or buy a carton, box or dozen of this {unit} in one go. Stock is still counted in {unit2}.', { unit: form.unit, unit2: form.unit })}
               </Text>
             </View>
             <PackEditor
@@ -496,19 +496,19 @@ function ProductEditorInner() {
           <Clay rounded="xl" style={styles.card}>
             <Row>
               <View style={{ flex: 1 }}>
-                <Text variant="subheading">Track stock</Text>
+                <Text variant="subheading">{t('Track stock')}</Text>
                 <Text variant="caption" tone="muted">
-                  Turn off for services or items you never count.
+                  {t('Turn off for services or items you never count.')}
                 </Text>
               </View>
-              <ClaySwitch value={form.trackStock} onChange={(v) => set('trackStock', v)} accessibilityLabel="Track stock" />
+              <ClaySwitch value={form.trackStock} onChange={(v) => set('trackStock', v)} accessibilityLabel={t('Track stock')} />
             </Row>
             {form.trackStock ? (
               <Row style={{ alignItems: 'flex-start' }}>
                 {isNew ? (
-                  <Field containerStyle={{ flex: 1 }} label="Opening stock" value={form.opening} onChangeText={(t) => set('opening', t)} keyboardType="decimal-pad" suffix={form.unit} error={errors.opening} placeholder="0" />
+                  <Field containerStyle={{ flex: 1 }} label={t('Opening stock')} value={form.opening} onChangeText={(text) => set('opening', text)} keyboardType="decimal-pad" suffix={form.unit} error={errors.opening} placeholder="0" />
                 ) : null}
-                <Field containerStyle={{ flex: 1 }} label="Reorder at" value={form.reorder} onChangeText={(t) => set('reorder', t)} keyboardType="decimal-pad" suffix={form.unit} error={errors.reorder} placeholder="0" hint="Alert when stock falls to this" />
+                <Field containerStyle={{ flex: 1 }} label={t('Reorder at')} value={form.reorder} onChangeText={(text) => set('reorder', text)} keyboardType="decimal-pad" suffix={form.unit} error={errors.reorder} placeholder="0" hint={t('Alert when stock falls to this')} />
               </Row>
             ) : null}
             {form.trackStock ? (
@@ -516,22 +516,22 @@ function ProductEditorInner() {
                 <Divider />
                 <Row>
                   <View style={{ flex: 1 }}>
-                    <Text variant="bodyStrong">Batches & expiry dates</Text>
+                    <Text variant="bodyStrong">{t('Batches & expiry dates')}</Text>
                     <Text variant="caption" tone="muted">
-                      For food, medicine and cosmetics. Asks for the batch and expiry on purchases and sells the oldest first.
+                      {t('For food, medicine and cosmetics. Asks for the batch and expiry on purchases and sells the oldest first.')}
                     </Text>
                   </View>
-                  <ClaySwitch value={form.trackExpiry} onChange={(v) => set('trackExpiry', v)} accessibilityLabel="Track batches and expiry dates" />
+                  <ClaySwitch value={form.trackExpiry} onChange={(v) => set('trackExpiry', v)} accessibilityLabel={t('Track batches and expiry dates')} />
                 </Row>
                 {isNew && form.trackExpiry && form.opening.trim() ? (
                   <Row style={{ alignItems: 'flex-start' }}>
-                    <Field containerStyle={{ flex: 1 }} label="Opening batch no." value={form.openingBatch} onChangeText={(t) => set('openingBatch', t)} autoCapitalize="characters" placeholder="Optional" />
+                    <Field containerStyle={{ flex: 1 }} label={t('Opening batch no.')} value={form.openingBatch} onChangeText={(text) => set('openingBatch', text)} autoCapitalize="characters" placeholder={t('Optional')} />
                     <Field
                       containerStyle={{ flex: 1.2 }}
-                      label="Expiry"
+                      label={t('Expiry')}
                       value={form.openingExpiry}
-                      onChangeText={(t) => set('openingExpiry', t)}
-                      placeholder="DD/MM/YYYY"
+                      onChangeText={(text) => set('openingExpiry', text)}
+                      placeholder={t('DD/MM/YYYY')}
                       keyboardType="numbers-and-punctuation"
                       error={errors.openingExpiry}
                     />
@@ -544,7 +544,7 @@ function ProductEditorInner() {
       </ScrollView>
 
       <View style={[styles.saveBar, { paddingBottom: insets.bottom + space.md }]}>
-        <ClayButton label={isNew ? 'Add product' : 'Save changes'} icon="check" size="lg" onPress={save} loading={saving} full />
+        <ClayButton label={isNew ? t('Add product') : t('Save changes')} icon="check" size="lg" onPress={save} loading={saving} full />
       </View>
 
       {product ? <StockAdjustSheet product={product} visible={stockOpen} onClose={() => setStockOpen(false)} /> : null}
@@ -552,10 +552,10 @@ function ProductEditorInner() {
       <Sheet
         visible={catOpen}
         onClose={() => setCatOpen(false)}
-        title="New category"
-        footer={<ClayButton label="Add category" icon="plus" onPress={addCategory} full />}
+        title={t('New category')}
+        footer={<ClayButton label={t('Add category')} icon="plus" onPress={addCategory} full />}
       >
-        <Field value={catName} onChangeText={setCatName} placeholder="e.g. Beverages" autoFocus onSubmitEditing={addCategory} />
+        <Field value={catName} onChangeText={setCatName} placeholder={t('e.g. Beverages')} autoFocus onSubmitEditing={addCategory} />
       </Sheet>
     </KeyboardAvoidingView>
   );
@@ -581,7 +581,7 @@ const styles = StyleSheet.create({
 
 export default function ProductEditor() {
   return (
-    <Guard perm="productsEdit" title="Product">
+    <Guard perm="productsEdit" title={t('Product')}>
       <ProductEditorInner />
     </Guard>
   );

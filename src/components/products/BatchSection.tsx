@@ -10,6 +10,7 @@ import { successFeedback, warningFeedback } from '@/state/feedback';
 import { expiryStatus, expiryText, formatDay, parseExpiryInput, type ExpiryStatus } from '@/lib/expiry';
 import { formatQty, parseQty } from '@/lib/money';
 import { useStaff } from '@/state/staff';
+import { t } from '@/i18n';
 
 export const EXPIRY_TONE: Record<ExpiryStatus, 'danger' | 'warning' | 'success' | 'neutral'> = {
   expired: 'danger',
@@ -28,10 +29,10 @@ export function BatchRow({ batch, unit, onPress, showProduct }: { batch: Batch; 
       <View style={{ flex: 1, gap: 2 }}>
         <Text variant="label" numberOfLines={1}>
           {showProduct && batch.productName ? `${batch.productName} · ` : ''}
-          {batch.batchNo ? `Batch ${batch.batchNo}` : 'No batch no.'}
+          {batch.batchNo ? t('Batch {batchNo}', { batchNo: batch.batchNo }) : t('No batch no.')}
         </Text>
         <Text variant="caption" tone="muted" numberOfLines={1}>
-          {[batch.expiryDate ? `Exp ${formatDay(batch.expiryDate, locale)}` : 'No expiry date', batch.purchaseNumber].filter(Boolean).join(' · ')}
+          {[batch.expiryDate ? t('Exp {day}', { day: formatDay(batch.expiryDate, locale) }) : t('No expiry date'), batch.purchaseNumber].filter(Boolean).join(' · ')}
         </Text>
       </View>
       {batch.expiryDate ? <Badge label={expiryText(batch.expiryDate)} tone={EXPIRY_TONE[status]} /> : null}
@@ -41,7 +42,7 @@ export function BatchRow({ batch, unit, onPress, showProduct }: { batch: Batch; 
     </Row>
   );
   return onPress ? (
-    <PressableScale onPress={onPress} pressedScale={0.98} accessibilityLabel={`Batch ${batch.batchNo ?? ''}, ${formatQty(batch.qtyLeft)} ${unit}`}>
+    <PressableScale onPress={onPress} pressedScale={0.98} accessibilityLabel={t('Batch {batchNo}, {qty} {unit}', { batchNo: batch.batchNo ?? '', qty: formatQty(batch.qtyLeft), unit })}>
       {body}
     </PressableScale>
   ) : (
@@ -72,7 +73,7 @@ export function BatchSheet({ batch, unit, onClose }: { batch: Batch | null; unit
 
   const save = async () => {
     const date = exp.trim() ? parseExpiryInput(exp) : null;
-    if (exp.trim() && !date) return setError('Enter the date like 31/03/2027 or 03/2027');
+    if (exp.trim() && !date) return setError(t('Enter the date like 31/03/2027 or 03/2027'));
     await updateBatch(db, batch.id, { batchNo: no, expiryDate: date });
     successFeedback();
     onClose();
@@ -80,12 +81,12 @@ export function BatchSheet({ batch, unit, onClose }: { batch: Batch | null; unit
 
   const writeOff = async () => {
     const n = parseQty(qty);
-    if (n == null || n <= 0 || n > batch.qtyLeft) return setError(`Enter 1 to ${formatQty(batch.qtyLeft)}`);
-    if (!(await staff.allow('stockAdjust', 'Write off stock'))) return;
+    if (n == null || n <= 0 || n > batch.qtyLeft) return setError(t('Enter 1 to {qty}', { qty: formatQty(batch.qtyLeft) }));
+    if (!(await staff.allow('stockAdjust', t('Write off stock')))) return;
     confirm({
-      title: `Write off ${formatQty(n)} ${unit}?`,
-      message: 'They come out of stock as damaged or expired. This shows in the stock history.',
-      confirmLabel: 'Write off',
+      title: t('Write off {qty} {unit}?', { qty: formatQty(n), unit }),
+      message: t('They come out of stock as damaged or expired. This shows in the stock history.'),
+      confirmLabel: t('Write off'),
       tone: 'danger',
       icon: 'delete-clock-outline',
     }).then(async (ok) => {
@@ -93,10 +94,10 @@ export function BatchSheet({ batch, unit, onClose }: { batch: Batch | null; unit
       try {
         await writeOffBatch(db, batch.id, n);
         warningFeedback();
-        toast.show(`${formatQty(n)} ${unit} written off`, 'info');
+        toast.show(t('{qty} {unit} written off', { qty: formatQty(n), unit }), 'info');
         onClose();
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Could not write off');
+        setError(e instanceof Error ? t(e.message) : t('Could not write off'));
       }
     });
   };
@@ -105,29 +106,29 @@ export function BatchSheet({ batch, unit, onClose }: { batch: Batch | null; unit
     <Sheet
       visible={!!batch}
       onClose={onClose}
-      title={batch.batchNo ? `Batch ${batch.batchNo}` : 'Batch'}
-      subtitle={`${formatQty(batch.qtyLeft)} ${unit} left of ${formatQty(batch.qtyReceived)}`}
-      footer={<ClayButton label="Save batch" icon="check" onPress={save} full />}
+      title={batch.batchNo ? t('Batch {batchNo}', { batchNo: batch.batchNo }) : t('Batch')}
+      subtitle={t('{qty} {unit} left of {qty2}', { qty: formatQty(batch.qtyLeft), unit, qty2: formatQty(batch.qtyReceived) })}
+      footer={<ClayButton label={t('Save batch')} icon="check" onPress={save} full />}
     >
       <Row style={{ alignItems: 'flex-start' }}>
-        <Field containerStyle={{ flex: 1 }} label="Batch no." value={no} onChangeText={setNo} autoCapitalize="characters" />
+        <Field containerStyle={{ flex: 1 }} label={t('Batch no.')} value={no} onChangeText={setNo} autoCapitalize="characters" />
         <Field
           containerStyle={{ flex: 1.2 }}
-          label="Expiry"
+          label={t('Expiry')}
           value={exp}
-          onChangeText={(t) => {
-            setExp(t);
+          onChangeText={(text) => {
+            setExp(text);
             setError(null);
           }}
-          placeholder="DD/MM/YYYY"
+          placeholder={t('DD/MM/YYYY')}
           keyboardType="numbers-and-punctuation"
         />
       </Row>
       <Divider />
-      <Text variant="bodyStrong">Expired or damaged?</Text>
+      <Text variant="bodyStrong">{t('Expired or damaged?')}</Text>
       <Row style={{ alignItems: 'flex-end' }}>
-        <Field containerStyle={{ flex: 1 }} label="Quantity to remove" value={qty} onChangeText={setQty} keyboardType="decimal-pad" suffix={unit} />
-        <ClayButton label="Write off" icon="delete-clock-outline" variant="danger" onPress={writeOff} />
+        <Field containerStyle={{ flex: 1 }} label={t('Quantity to remove')} value={qty} onChangeText={setQty} keyboardType="decimal-pad" suffix={unit} />
+        <ClayButton label={t('Write off')} icon="delete-clock-outline" variant="danger" onPress={writeOff} />
       </Row>
       {error ? (
         <Text variant="label" tone="danger">
@@ -158,16 +159,16 @@ export function ReceiveBatchSheet({ product, visible, onClose }: { product: Prod
 
   const save = async () => {
     const n = parseQty(qty);
-    if (n == null || n <= 0) return setError('Enter how many came in');
+    if (n == null || n <= 0) return setError(t('Enter how many came in'));
     const date = exp.trim() ? parseExpiryInput(exp) : null;
-    if (exp.trim() && !date) return setError('Enter the date like 31/03/2027 or 03/2027');
+    if (exp.trim() && !date) return setError(t('Enter the date like 31/03/2027 or 03/2027'));
     try {
       await receiveBatch(db, { productId: product.id, qty: n, batchNo: no.trim() || null, expiryDate: date });
       successFeedback();
-      toast.show(`${formatQty(n)} ${product.unit} added`);
+      toast.show(t('{qty} {unit} added', { qty: formatQty(n), unit: product.unit }));
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save');
+      setError(e instanceof Error ? t(e.message) : t('Could not save'));
     }
   };
 
@@ -175,14 +176,14 @@ export function ReceiveBatchSheet({ product, visible, onClose }: { product: Prod
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="Add a batch"
-      subtitle="Stock you already have or received without a supplier bill. For supplier deliveries use New purchase."
-      footer={<ClayButton label="Add to stock" icon="plus" onPress={save} full />}
+      title={t('Add a batch')}
+      subtitle={t('Stock you already have or received without a supplier bill. For supplier deliveries use New purchase.')}
+      footer={<ClayButton label={t('Add to stock')} icon="plus" onPress={save} full />}
     >
-      <Field label="Quantity" value={qty} onChangeText={setQty} keyboardType="decimal-pad" suffix={product.unit} autoFocus />
+      <Field label={t('Quantity')} value={qty} onChangeText={setQty} keyboardType="decimal-pad" suffix={product.unit} autoFocus />
       <Row style={{ alignItems: 'flex-start' }}>
-        <Field containerStyle={{ flex: 1 }} label="Batch no." value={no} onChangeText={setNo} autoCapitalize="characters" placeholder="Optional" />
-        <Field containerStyle={{ flex: 1.2 }} label="Expiry" value={exp} onChangeText={setExp} placeholder="DD/MM/YYYY" keyboardType="numbers-and-punctuation" />
+        <Field containerStyle={{ flex: 1 }} label={t('Batch no.')} value={no} onChangeText={setNo} autoCapitalize="characters" placeholder={t('Optional')} />
+        <Field containerStyle={{ flex: 1.2 }} label={t('Expiry')} value={exp} onChangeText={setExp} placeholder={t('DD/MM/YYYY')} keyboardType="numbers-and-punctuation" />
       </Row>
       {error ? (
         <Text variant="label" tone="danger">
@@ -210,20 +211,20 @@ export function BatchSection({ product }: { product: Product }) {
     <View style={{ gap: 2 }}>
       <Row>
         <Text variant="bodyStrong" style={{ flex: 1 }}>
-          Batches & expiry
+          {t('Batches & expiry')}
         </Text>
-        {product.trackStock ? <ClayButton label="Add batch" icon="plus" variant="ghost" size="sm" onPress={() => setAdding(true)} /> : null}
+        {product.trackStock ? <ClayButton label={t('Add batch')} icon="plus" variant="ghost" size="sm" onPress={() => setAdding(true)} /> : null}
       </Row>
       {batches.length === 0 ? (
         <Text variant="caption" tone="muted">
-          No batches yet. Enter the batch and expiry date when you record a purchase, or add one here.
+          {t('No batches yet. Enter the batch and expiry date when you record a purchase, or add one here.')}
         </Text>
       ) : (
         batches.map((b) => <BatchRow key={b.id} batch={b} unit={product.unit} onPress={() => setOpen(b)} />)
       )}
       {data && data.loose > 0 && batches.length > 0 ? (
         <Text variant="caption" color={colors.muted}>
-          {formatQty(data.loose)} {product.unit} not in any batch (from before batches were recorded).
+          {t('{qty} {unit} not in any batch (from before batches were recorded).', { qty: formatQty(data.loose), unit: product.unit })}
         </Text>
       ) : null}
       <BatchSheet batch={open} unit={product.unit} onClose={() => setOpen(null)} />

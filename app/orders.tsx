@@ -28,14 +28,15 @@ import { useSettings } from '@/state/settings';
 import { dayKey, formatDate } from '@/lib/dates';
 import { formatDay } from '@/lib/expiry';
 import { formatMoney, formatQty } from '@/lib/money';
+import { t, tn } from '@/i18n';
 
 type StatusFilter = OrderStatus | 'all';
 
 function dueBadge(o: Order, today: string): { label: string; tone: 'danger' | 'warning' | 'teal' } | null {
   if (o.status !== 'open' || !o.dueDate) return null;
-  if (o.type === 'quote') return o.dueDate < today ? { label: 'Expired', tone: 'danger' } : null;
-  if (o.dueDate < today) return { label: 'Overdue', tone: 'danger' };
-  if (o.dueDate === today) return { label: 'Due today', tone: 'warning' };
+  if (o.type === 'quote') return o.dueDate < today ? { label: t('Expired'), tone: 'danger' } : null;
+  if (o.dueDate < today) return { label: t('Overdue'), tone: 'danger' };
+  if (o.dueDate === today) return { label: t('Due today'), tone: 'warning' };
   return { label: formatDay(o.dueDate), tone: 'teal' };
 }
 
@@ -69,14 +70,14 @@ export default function Orders() {
     <View style={{ gap: space.md }}>
       <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
         <Header
-          title="Orders & quotes"
-          subtitle={data?.party ? data.party.name : 'Book now, deliver and bill later'}
+          title={t('Orders & quotes')}
+          subtitle={data?.party ? data.party.name : t('Book now, deliver and bill later')}
           back
         />
         <Segmented<OrderType>
           options={[
-            { value: 'order', label: `Orders${c?.openOrders ? ` (${c.openOrders})` : ''}`, icon: 'truck-delivery-outline' },
-            { value: 'quote', label: `Quotations${c?.openQuotes ? ` (${c.openQuotes})` : ''}`, icon: 'file-document-edit-outline' },
+            { value: 'order', label: `${t('Orders')}${c?.openOrders ? ` (${c.openOrders})` : ''}`, icon: 'truck-delivery-outline' },
+            { value: 'quote', label: `${t('Quotations')}${c?.openQuotes ? ` (${c.openQuotes})` : ''}`, icon: 'file-document-edit-outline' },
           ]}
           value={type}
           onChange={setType}
@@ -86,20 +87,20 @@ export default function Orders() {
           <Clay rounded="lg" style={styles.summary}>
             <View style={{ flex: 1 }}>
               <Text variant="label" tone="muted">
-                Open orders value
+                {t('Open orders value')}
               </Text>
               <Text variant="heading">{formatMoney(c.openOrderValue, money)}</Text>
             </View>
-            {c.dueToday > 0 ? <Badge label={`${c.dueToday} due today or late`} tone="warning" icon="clock-alert-outline" /> : null}
+            {c.dueToday > 0 ? <Badge label={t('{dueToday} due today or late', { dueToday: c.dueToday })} tone="warning" icon="clock-alert-outline" /> : null}
           </Clay>
         ) : null}
-        <Field value={search} onChangeText={setSearch} placeholder="Number, customer or area" icon="magnify" autoCorrect={false} />
+        <Field value={search} onChangeText={setSearch} placeholder={t('Number, customer or area')} icon="magnify" autoCorrect={false} />
       </View>
       <ChipRow>
         {(['open', 'delivered', 'cancelled', 'all'] as StatusFilter[]).map((s) => (
           <Chip
             key={s}
-            label={s === 'open' ? 'Open' : s === 'delivered' ? (type === 'quote' ? 'Accepted' : 'Delivered') : s === 'cancelled' ? 'Cancelled' : 'All'}
+            label={s === 'open' ? t('Open') : s === 'delivered' ? (type === 'quote' ? t('Accepted') : t('Delivered')) : s === 'cancelled' ? t('Cancelled') : t('All')}
             selected={status === s}
             onPress={() => setStatus(s)}
           />
@@ -107,7 +108,7 @@ export default function Orders() {
       </ChipRow>
       {data && data.areas.length > 0 && !partyId ? (
         <ChipRow>
-          <Chip label="All areas" icon="map-marker-multiple-outline" selected={area == null} onPress={() => setArea(null)} color={colors.plum} />
+          <Chip label={t('All areas')} icon="map-marker-multiple-outline" selected={area == null} onPress={() => setArea(null)} color={colors.plum} />
           {data.areas.map((a) => (
             <Chip key={a} label={a} selected={area === a} onPress={() => setArea(area === a ? null : a)} color={colors.plum} />
           ))}
@@ -147,12 +148,12 @@ export default function Orders() {
                       <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
                         {item.partyName ?? item.customerName ?? item.number}
                       </Text>
-                      {item.status === 'delivered' ? <Badge label={item.type === 'quote' ? 'Accepted' : 'Delivered'} tone="success" /> : null}
-                      {item.status === 'cancelled' ? <Badge label="Cancelled" /> : null}
+                      {item.status === 'delivered' ? <Badge label={item.type === 'quote' ? t('Accepted') : t('Delivered')} tone="success" /> : null}
+                      {item.status === 'cancelled' ? <Badge label={t('Cancelled')} /> : null}
                       {due ? <Badge label={due.label} tone={due.tone} /> : null}
                     </Row>
                     <Text variant="caption" tone="muted" numberOfLines={1}>
-                      {[item.number, item.area, `${formatQty(item.itemCount)} items`, formatDate(item.createdAt, locale)].filter(Boolean).join(' · ')}
+                      {[item.number, item.area, tn('{count} item', '{count} items', item.itemCount, { count: formatQty(item.itemCount) }), formatDate(item.createdAt, locale)].filter(Boolean).join(' · ')}
                     </Text>
                   </View>
                   <Text variant="amount">{formatMoney(item.total, money)}</Text>
@@ -165,15 +166,15 @@ export default function Orders() {
           data ? (
             <EmptyState
               icon={type === 'quote' ? 'file-document-edit-outline' : 'clipboard-list-outline'}
-              title={type === 'quote' ? 'No quotations here' : 'No orders here'}
-              message="Add items in Sell, then tap “Save as quotation or order” in the cart."
+              title={type === 'quote' ? t('No quotations here') : t('No orders here')}
+              message={t('Add items in Sell, then tap “Save as quotation or order” in the cart.')}
             />
           ) : null
         }
       />
       <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
         <ClayButton
-          label={type === 'quote' ? 'New quotation' : 'Book a new order'}
+          label={type === 'quote' ? t('New quotation') : t('Book a new order')}
           icon="plus"
           size="lg"
           variant={type === 'quote' ? 'teal' : 'primary'}

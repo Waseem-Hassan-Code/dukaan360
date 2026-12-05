@@ -1,11 +1,12 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { colors, DURATION, EASING, STAGGER, space } from '@/theme';
+import { colors, DURATION, EASING, STAGGER, space, hl } from '@/theme';
 import { Text } from '@/components/ui';
 import { formatMoney, type MoneyFormat } from '@/lib/money';
 import { weekdayShort } from '@/lib/dates';
 import type { DayTotal } from '@/db/stats';
+import { t } from '@/i18n';
 
 const CHART_H = 120;
 
@@ -28,7 +29,7 @@ function Bar({ value, max, index, today }: { value: number; max: number; index: 
             }
           : {
               backgroundColor: colors.primarySoft,
-              boxShadow: 'inset -2px -3px 6px rgba(194, 78, 36, 0.12), inset 2px 3px 5px rgba(255, 255, 255, 0.8)',
+              boxShadow: `inset -2px -3px 6px rgba(194, 78, 36, 0.12), inset 2px 3px 5px ${hl(0.8)}`,
             },
         style,
       ]}
@@ -43,10 +44,10 @@ export function WeekChart({ days, money, locale }: { days: DayTotal[]; money: Mo
   return (
     <View style={{ gap: space.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-        <Text variant="subheading">Last 7 days</Text>
+        <Text variant="subheading">{t('Last 7 days')}</Text>
         <Text variant="amount">{formatMoney(total, money, { compact: true })}</Text>
       </View>
-      <View style={styles.chart} accessibilityLabel={`Sales for the last 7 days: ${formatMoney(total, money)}`}>
+      <View style={styles.chart} accessibilityLabel={t('Sales for the last 7 days: {money}', { money: formatMoney(total, money) })}>
         {days.map((d, i) => (
           <View key={d.key} style={styles.col}>
             <View style={styles.track}>

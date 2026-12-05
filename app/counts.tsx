@@ -13,11 +13,12 @@ import { useSettings } from '@/state/settings';
 import { formatDateTime } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { Guard } from '@/components/staff/Guard';
+import { t } from '@/i18n';
 
 function statusBadge(c: StockCount) {
-  if (c.status === 'open') return <Badge label="In progress" tone="warning" icon="progress-clock" />;
-  if (c.status === 'discarded') return <Badge label="Discarded" />;
-  return <Badge label="Applied" tone="success" icon="check" />;
+  if (c.status === 'open') return <Badge label={t('In progress')} tone="warning" icon="progress-clock" />;
+  if (c.status === 'discarded') return <Badge label={t('Discarded')} />;
+  return <Badge label={t('Applied')} tone="success" icon="check" />;
 }
 
 /** Stock count sessions: count the shelf, compare with the record, fix the stock. */
@@ -46,7 +47,7 @@ function CountsInner() {
       setNote('');
       router.push({ pathname: '/count/[id]', params: { id: String(id) } });
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not start', 'danger');
+      toast.show(e instanceof Error ? t(e.message) : t('Could not start'), 'danger');
     }
   };
 
@@ -57,7 +58,7 @@ function CountsInner() {
         keyExtractor={(c) => String(c.id)}
         ListHeaderComponent={
           <View style={{ paddingHorizontal: space.lg }}>
-            <Header title="Stock counts" subtitle="Count what is on the shelf and fix the differences" back />
+            <Header title={t('Stock counts')} subtitle={t('Count what is on the shelf and fix the differences')} back />
           </View>
         }
         ListHeaderComponentStyle={{ marginBottom: space.sm }}
@@ -80,7 +81,7 @@ function CountsInner() {
                 <View style={{ flex: 1, gap: 2 }}>
                   <Row gap={6}>
                     <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
-                      {item.categoryName ?? 'All products'}
+                      {item.categoryName ?? t('All products')}
                     </Text>
                     {statusBadge(item)}
                   </Row>
@@ -95,7 +96,7 @@ function CountsInner() {
                       {formatMoney(item.varianceValue, money)}
                     </Text>
                     <Text variant="caption" tone="muted">
-                      {item.itemsCounted} items
+                      {t('{itemsCounted} items', { itemsCounted: item.itemsCounted })}
                     </Text>
                   </View>
                 ) : null}
@@ -107,33 +108,33 @@ function CountsInner() {
           data ? (
             <EmptyState
               icon="clipboard-check-outline"
-              title="No counts yet"
-              message="Count one shelf or category at a time. Scan items or type the quantity; the app works out what is missing or extra."
+              title={t('No counts yet')}
+              message={t('Count one shelf or category at a time. Scan items or type the quantity; the app works out what is missing or extra.')}
             />
           ) : null
         }
       />
       <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
-        <ClayButton label="Start a count" icon="plus" size="lg" onPress={() => setStarting(true)} full />
+        <ClayButton label={t('Start a count')} icon="plus" size="lg" onPress={() => setStarting(true)} full />
       </View>
 
       <Sheet
         visible={starting}
         onClose={() => setStarting(false)}
-        title="What are you counting?"
-        subtitle="Only products you count are changed. Selling during the count is fine."
-        footer={<ClayButton label="Start counting" icon="clipboard-check-outline" onPress={start} full />}
+        title={t('What are you counting?')}
+        subtitle={t('Only products you count are changed. Selling during the count is fine.')}
+        footer={<ClayButton label={t('Start counting')} icon="clipboard-check-outline" onPress={start} full />}
       >
         <Row style={{ flexWrap: 'wrap' }}>
-          <Chip label="Anything (scan as you go)" icon="barcode-scan" selected={categoryId == null} onPress={() => setCategoryId(null)} />
+          <Chip label={t('Anything (scan as you go)')} icon="barcode-scan" selected={categoryId == null} onPress={() => setCategoryId(null)} />
           {data?.categories.map((c) => (
             <Chip key={c.id} label={c.name} dot={c.color} color={c.color} selected={categoryId === c.id} onPress={() => setCategoryId(c.id)} />
           ))}
         </Row>
         <Text variant="caption" tone="muted">
-          Choosing a category lists all its products, so you can see what is still left to count.
+          {t('Choosing a category lists all its products, so you can see what is still left to count.')}
         </Text>
-        <Field label="Note (optional)" value={note} onChangeText={setNote} placeholder="e.g. Shelf 3, month-end" />
+        <Field label={t('Note (optional)')} value={note} onChangeText={setNote} placeholder={t('e.g. Shelf 3, month-end')} />
       </Sheet>
     </Page>
   );
@@ -157,7 +158,7 @@ const styles = StyleSheet.create({
 
 export default function Counts() {
   return (
-    <Guard perm="counts" title="Stock counts">
+    <Guard perm="counts" title={t('Stock counts')}>
       <CountsInner />
     </Guard>
   );

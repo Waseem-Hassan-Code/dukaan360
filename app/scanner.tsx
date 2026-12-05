@@ -26,6 +26,7 @@ import { scanFeedback, warningFeedback } from '@/state/feedback';
 import { cleanScan } from '@/lib/barcode';
 import { formatMoney, formatQty } from '@/lib/money';
 import { priceFor } from '@/lib/cart';
+import { t } from '@/i18n';
 
 type Mode = 'sell' | 'pick' | 'find' | 'collect';
 type Result = { code: string; product: Product | null; pack?: ProductPack | null; collected?: CollectResult; at: number };
@@ -122,17 +123,17 @@ export default function Scanner() {
         <Clay rounded="xl" style={{ gap: space.lg, alignItems: 'center', padding: space.xxl }}>
           <IconBlob name="camera-outline" size={72} />
           <Text variant="heading" align="center">
-            Camera access needed
+            {t('Camera access needed')}
           </Text>
           <Text variant="body" tone="muted" align="center">
-            Dukaan360 uses the camera only to read barcodes. Nothing is recorded or uploaded.
+            {t('Dukaan360 uses the camera only to read barcodes. Nothing is recorded or uploaded.')}
           </Text>
           {permission.canAskAgain ? (
-            <ClayButton label="Allow camera" icon="camera" onPress={requestPermission} full />
+            <ClayButton label={t('Allow camera')} icon="camera" onPress={requestPermission} full />
           ) : (
-            <ClayButton label="Open settings" icon="cog-outline" onPress={() => Linking.openSettings()} full />
+            <ClayButton label={t('Open settings')} icon="cog-outline" onPress={() => Linking.openSettings()} full />
           )}
-          <ClayButton label="Not now" variant="ghost" onPress={() => router.back()} />
+          <ClayButton label={t('Not now')} variant="ghost" onPress={() => router.back()} />
         </Clay>
       </Screen>
     );
@@ -142,14 +143,14 @@ export default function Scanner() {
     cart.cart.lines.filter((l) => l.product.id === id && (l.product.packId ?? null) === packId).reduce((a, l) => a + l.qty, 0);
   const title =
     mode === 'sell'
-      ? 'Scan to sell'
+      ? t('Scan to sell')
       : mode === 'pick'
-        ? 'Scan product barcode'
+        ? t('Scan product barcode')
         : mode === 'collect'
           ? params.target === 'labels'
-            ? 'Scan to add labels'
-            : 'Scan to count'
-          : 'Find a product';
+            ? t('Scan to add labels')
+            : t('Scan to count')
+          : t('Find a product');
 
   return (
     <View style={styles.root}>
@@ -174,20 +175,20 @@ export default function Scanner() {
           <Animated.View style={[styles.laser, laserStyle]} />
         </View>
         <Text variant="label" color="rgba(255,255,255,0.9)" align="center" style={{ position: 'absolute', top: top + winH + space.lg, left: 0, right: 0 }}>
-          Hold the barcode inside the frame
+          {t('Hold the barcode inside the frame')}
         </Text>
       </View>
 
       <Row style={[styles.topBar, { paddingTop: insets.top + space.sm }]}>
-        <IconButton icon="close" accessibilityLabel="Close scanner" onPress={() => router.back()} />
+        <IconButton icon="close" accessibilityLabel={t('Close scanner')} onPress={() => router.back()} />
         <Text variant="subheading" color={colors.white} style={{ flex: 1 }} align="center">
           {title}
         </Text>
         <IconButton
           icon={torch ? 'flashlight' : 'flashlight-off'}
-          accessibilityLabel={torch ? 'Turn torch off' : 'Turn torch on'}
+          accessibilityLabel={torch ? t('Turn torch off') : t('Turn torch on')}
           tint={torch ? colors.warning : undefined}
-          onPress={() => setTorch((t) => !t)}
+          onPress={() => setTorch((value) => !value)}
         />
       </Row>
 
@@ -205,7 +206,7 @@ export default function Scanner() {
                   />
                   <View style={{ flex: 1 }}>
                     <Text variant="bodyStrong" numberOfLines={1}>
-                      {result.collected?.title ?? 'Unknown code'}
+                      {result.collected?.title ?? t('Unknown code')}
                     </Text>
                     <Text variant="caption" tone="muted" numberOfLines={2}>
                       {result.collected?.detail ?? result.code}
@@ -218,18 +219,17 @@ export default function Scanner() {
                   <View style={{ flex: 1 }}>
                     <Text variant="bodyStrong" numberOfLines={1}>
                       {result.product.name}
-                      {result.pack ? ` · ${result.pack.name} of ${formatQty(result.pack.factor)}` : ''}
+                      {result.pack ? t(' · {name} of {qty}', { name: result.pack.name, qty: formatQty(result.pack.factor) }) : ''}
                     </Text>
                     <Text variant="caption" tone="muted">
-                      {formatMoney(
+                      {t('{money} · {qty} {unit} in cart', { money: formatMoney(
                         priceFor(
                           toCartProduct(result.product, result.pack?.id ?? null),
                           cart.cart.kind,
                           Math.max(1, inCartQty(result.product.id, result.pack?.id ?? null)),
                         ).price,
                         money,
-                      )}{' '}
-                      · {formatQty(inCartQty(result.product.id, result.pack?.id ?? null))} {result.pack ? result.pack.name : result.product.unit} in cart
+                      ), qty: formatQty(inCartQty(result.product.id, result.pack?.id ?? null)), unit: result.pack ? result.pack.name : result.product.unit })}
                     </Text>
                   </View>
                 </Row>
@@ -238,14 +238,14 @@ export default function Scanner() {
                   <Row>
                     <IconBlob name="help" color={colors.warning} soft={colors.warningSoft} size={44} />
                     <View style={{ flex: 1 }}>
-                      <Text variant="bodyStrong">Unknown code</Text>
+                      <Text variant="bodyStrong">{t('Unknown code')}</Text>
                       <Text variant="caption" tone="muted">
                         {result.code}
                       </Text>
                     </View>
                   </Row>
                   <ClayButton
-                    label="Add as new product"
+                    label={t('Add as new product')}
                     icon="plus"
                     variant="neutral"
                     onPress={() => router.replace({ pathname: '/product/[id]', params: { id: 'new', barcode: result.code } })}
@@ -256,17 +256,17 @@ export default function Scanner() {
             </Clay>
           </Animated.View>
         ) : null}
-        {mode === 'collect' ? <ClayButton label="Done" icon="check" onPress={() => router.back()} full /> : null}
+        {mode === 'collect' ? <ClayButton label={t('Done')} icon="check" onPress={() => router.back()} full /> : null}
         {mode === 'sell' ? (
           <Row>
             <View style={styles.summary}>
               <Icon name="cart-outline" color={colors.ink} />
               <Text variant="bodyStrong" style={{ flex: 1 }}>
-                {formatQty(cart.totals.itemCount)} items
+                {t('{qty} items', { qty: formatQty(cart.totals.itemCount) })}
               </Text>
               <Text variant="amount">{formatMoney(cart.totals.total, money)}</Text>
             </View>
-            <ClayButton label="Done" icon="check" onPress={() => router.back()} />
+            <ClayButton label={t('Done')} icon="check" onPress={() => router.back()} />
           </Row>
         ) : null}
       </View>

@@ -4,6 +4,7 @@ import { moveStock } from './stock';
 import { barcodeVariants, INTERNAL_PREFIX, internalEan13, internalSequence } from '../lib/barcode';
 import { nowIso } from '../lib/dates';
 import { roundQty } from '../lib/money';
+import { t } from '../i18n/core';
 
 type Row = {
   id: number;
@@ -243,12 +244,12 @@ export function cleanPacks(packs: PackInput[], productBarcode: string | null): P
   const codes = new Set<string>(productBarcode ? [productBarcode] : []);
   for (const k of out) {
     if (!k.name) throw new Error('Give each pack a name, e.g. Carton');
-    if (!(k.factor > 1)) throw new Error(`${k.name}: how many units are in it? (more than 1)`);
+    if (!(k.factor > 1)) throw new Error(t('{name}: how many units are in it? (more than 1)', { name: k.name }));
     const key = k.name.toLowerCase();
-    if (names.has(key)) throw new Error(`Two packs are called ${k.name}`);
+    if (names.has(key)) throw new Error(t('Two packs are called {name}', { name: k.name }));
     names.add(key);
     if (k.barcode) {
-      if (codes.has(k.barcode)) throw new Error(`Barcode ${k.barcode} is used twice on this product`);
+      if (codes.has(k.barcode)) throw new Error(t('Barcode {code} is used twice on this product', { code: k.barcode }));
       codes.add(k.barcode);
     }
   }
@@ -263,7 +264,7 @@ async function writePacks(db: Db, productId: number, packs: PackInput[], now: st
   let sort = 0;
   for (const k of packs) {
     if (k.barcode && (await barcodeTaken(db, k.barcode, productId, k.id))) {
-      throw new Error(`Another product already uses barcode ${k.barcode}`);
+      throw new Error(t('Another product already uses barcode {code}', { code: k.barcode }));
     }
     if (k.id != null && existing.some((e) => e.id === k.id)) {
       await db.runAsync(

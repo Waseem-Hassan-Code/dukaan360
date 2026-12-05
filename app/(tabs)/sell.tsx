@@ -48,6 +48,7 @@ import { computeCart, type SaleKind } from '@/lib/cart';
 import { formatMoney, formatQty } from '@/lib/money';
 import { formatDateTime } from '@/lib/dates';
 import { useStaff } from '@/state/staff';
+import { t } from '@/i18n';
 
 export default function Sell() {
   const staff = useStaff();
@@ -81,8 +82,8 @@ export default function Sell() {
   useFocusEffect(
     useCallback(() => {
       if (!settings.hardwareScanner) return;
-      const t = setTimeout(() => scannerInput.current?.focus(), 300);
-      return () => clearTimeout(t);
+      const timer = setTimeout(() => scannerInput.current?.focus(), 300);
+      return () => clearTimeout(timer);
     }, [settings.hardwareScanner]),
   );
 
@@ -102,11 +103,11 @@ export default function Sell() {
       if (settings.warnOutOfStock && p.trackStock && already + adding > p.stockQty) {
         warningFeedback();
         toast.show(
-          p.stockQty <= 0 ? `${p.name} is out of stock` : `Only ${formatQty(p.stockQty)} ${p.unit} of ${p.name} in stock`,
+          p.stockQty <= 0 ? t('{name} is out of stock', { name: p.name }) : t('Only {qty} {unit} of {name} in stock', { qty: formatQty(p.stockQty), unit: p.unit, name: p.name }),
           'warning',
         );
       } else if (viaScan) {
-        toast.show(pack ? `Added ${pack.name} of ${p.name}` : `Added ${p.name}`, 'success', 'barcode-scan');
+        toast.show(pack ? t('Added {name} of {name2}', { name: pack.name, name2: p.name }) : t('Added {name}', { name: p.name }), 'success', 'barcode-scan');
       }
       cart.add(toCartProduct(p, pack?.id ?? null));
     },
@@ -124,7 +125,7 @@ export default function Sell() {
         if (!fromWedge) setSearch('');
       } else if (fromWedge) {
         warningFeedback();
-        toast.show(`No product with code ${code}`, 'warning');
+        toast.show(t('No product with code {code}', { code }), 'warning');
       }
     },
     [db, addProduct, toast],
@@ -138,9 +139,9 @@ export default function Sell() {
 
   const confirmClear = () =>
     confirm({
-      title: 'Clear the cart?',
-      message: 'All items in this sale will be removed.',
-      confirmLabel: 'Clear',
+      title: t('Clear the cart?'),
+      message: t('All items in this sale will be removed.'),
+      confirmLabel: t('Clear'),
       tone: 'danger',
       icon: 'cart-remove',
     }).then((ok) => {
@@ -152,7 +153,7 @@ export default function Sell() {
   const hold = () => {
     cart.hold();
     setCartOpen(false);
-    toast.show('Sale put on hold', 'info', 'pause-circle-outline');
+    toast.show(t('Sale put on hold'), 'info', 'pause-circle-outline');
   };
 
   const editingLine = cart.totals.lines.find((l) => l.key === editKey) ?? null;
@@ -165,21 +166,21 @@ export default function Sell() {
     <View style={{ gap: space.md }}>
       <Animated.View entering={enterUp()} style={[styles.headerRow, { paddingTop: insets.top + space.sm }]}>
         <View style={{ flex: 1 }}>
-          <Text variant="title">Sell</Text>
+          <Text variant="title">{t('Sell')}</Text>
           <Text variant="label" tone="muted" numberOfLines={1}>
             {cart.cart.party ? `${cart.cart.party.name} · ` : ''}
-            {cart.cart.kind === 'wholesale' ? 'Wholesale prices' : 'Retail prices, bulk tiers apply'}
+            {cart.cart.kind === 'wholesale' ? t('Wholesale prices') : t('Retail prices, bulk tiers apply')}
           </Text>
         </View>
         <IconButton
           icon={cart.cart.party ? 'account-check' : 'account-plus-outline'}
           tint={cart.cart.party ? colors.teal : undefined}
-          accessibilityLabel="Choose customer account"
+          accessibilityLabel={t('Choose customer account')}
           onPress={() => setCustomerOpen(true)}
         />
         <IconButton
           icon="pause-circle-outline"
-          accessibilityLabel={`Held sales: ${cart.held.length}`}
+          accessibilityLabel={t('Held sales: {length}', { length: cart.held.length })}
           onPress={() => setHeldOpen(true)}
           badge={cart.held.length}
         />
@@ -187,8 +188,8 @@ export default function Sell() {
       <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
         <Segmented<SaleKind>
           options={[
-            { value: 'retail', label: 'Retail', icon: 'storefront-outline' },
-            { value: 'wholesale', label: 'Wholesale', icon: 'truck-outline' },
+            { value: 'retail', label: t('Retail'), icon: 'storefront-outline' },
+            { value: 'wholesale', label: t('Wholesale'), icon: 'truck-outline' },
           ]}
           value={cart.cart.kind}
           onChange={cart.setKind}
@@ -197,7 +198,7 @@ export default function Sell() {
         <Field
           value={search}
           onChangeText={setSearch}
-          placeholder="Search name, SKU or barcode"
+          placeholder={t('Search name, SKU or barcode')}
           icon="magnify"
           returnKeyType="search"
           autoCorrect={false}
@@ -205,7 +206,7 @@ export default function Sell() {
           right={
             <PressableScale
               onPress={() => router.push({ pathname: '/scanner', params: { mode: 'sell' } })}
-              accessibilityLabel="Scan barcode with camera"
+              accessibilityLabel={t('Scan barcode with camera')}
               haptic
               hitSlop={8}
             >
@@ -216,11 +217,11 @@ export default function Sell() {
           }
         />
         {settings.hardwareScanner ? (
-          <PressableScale onPress={() => scannerInput.current?.focus()} accessibilityLabel="Focus the hardware scanner input">
+          <PressableScale onPress={() => scannerInput.current?.focus()} accessibilityLabel={t('Focus the hardware scanner input')}>
             <Row style={styles.wedge}>
               <Icon name="barcode" size={18} color={colors.teal} />
               <Text variant="caption" tone="teal" style={{ flex: 1 }}>
-                Bluetooth / USB scanner ready. Scan any product.
+                {t('Bluetooth / USB scanner ready. Scan any product.')}
               </Text>
               <RNTextInput
                 ref={scannerInput}
@@ -237,14 +238,14 @@ export default function Sell() {
                   submitCode(v, true);
                 }}
                 style={styles.wedgeInput}
-                accessibilityLabel="Hardware scanner input"
+                accessibilityLabel={t('Hardware scanner input')}
               />
             </Row>
           </PressableScale>
         ) : null}
       </View>
       <ChipRow>
-        <Chip label="All" selected={categoryId == null} onPress={() => setCategoryId(null)} color={kindColor} />
+        <Chip label={t('All')} selected={categoryId == null} onPress={() => setCategoryId(null)} color={kindColor} />
         {categories?.map((c) => (
           <Chip
             key={c.id}
@@ -289,9 +290,9 @@ export default function Sell() {
         products ? (
           <EmptyState
             icon={search ? 'magnify-close' : 'package-variant'}
-            title={search ? 'No matches' : 'No products yet'}
-            message={search ? 'Try another name or scan the barcode.' : 'Add products to start selling.'}
-            action={search ? undefined : 'Add product'}
+            title={search ? t('No matches') : t('No products yet')}
+            message={search ? t('Try another name or scan the barcode.') : t('Add products to start selling.')}
+            action={search ? undefined : t('Add product')}
             onAction={() => router.push({ pathname: '/product/[id]', params: { id: 'new' } })}
           />
         ) : null
@@ -334,7 +335,7 @@ export default function Sell() {
               exiting={SlideOutDown.duration(200)}
               style={[styles.cartBarHost, { bottom: TAB_BAR_SPACE + insets.bottom - space.md }]}
             >
-              <PressableScale onPress={() => setCartOpen(true)} haptic pressedScale={0.97} accessibilityLabel="Open cart">
+              <PressableScale onPress={() => setCartOpen(true)} haptic pressedScale={0.97} accessibilityLabel={t('Open cart')}>
                 <ClayTint color={colors.ink} rounded="lg" strength={0.7}>
                   <Row style={styles.cartBar}>
                     <View style={styles.cartCount}>
@@ -344,14 +345,14 @@ export default function Sell() {
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text variant="label" color="rgba(255,255,255,0.75)">
-                        {cart.cart.kind === 'wholesale' ? 'Wholesale cart' : 'Cart'}
+                        {cart.cart.kind === 'wholesale' ? t('Wholesale cart') : t('Cart')}
                       </Text>
                       <Text variant="subheading" color={colors.white}>
                         {formatMoney(cart.totals.total, money)}
                       </Text>
                     </View>
                     <Text variant="bodyStrong" color={colors.white}>
-                      View
+                      {t('View')}
                     </Text>
                     <Icon name="chevron-up" color={colors.white} />
                   </Row>
@@ -383,9 +384,9 @@ export default function Sell() {
           if (!editKey) return;
           const before = editingCartLine;
           const sameDiscount = JSON.stringify(patch.discount ?? null) === JSON.stringify(before?.discount ?? null);
-          if (patch.discount && !sameDiscount && !(await staff.allow('discount', `Discount on ${before?.product.name ?? 'an item'}`))) return;
+          if (patch.discount && !sameDiscount && !(await staff.allow('discount', t('Discount on {name}', { name: before?.product.name ?? t('an item') })))) return;
           if (patch.priceOverride != null && patch.priceOverride !== (before?.priceOverride ?? null)) {
-            if (!(await staff.allow('priceOverride', `New price for ${before?.product.name ?? 'an item'}`))) return;
+            if (!(await staff.allow('priceOverride', t('New price for {name}', { name: before?.product.name ?? t('an item') })))) return;
           }
           cart.patchLine(editKey, patch);
           setEditKey(null);
@@ -397,7 +398,7 @@ export default function Sell() {
         money={money}
         onClose={() => setDiscountOpen(false)}
         onSave={async (d) => {
-          if (d && !(await staff.allow('discount', 'Discount on the whole bill'))) return;
+          if (d && !(await staff.allow('discount', t('Discount on the whole bill')))) return;
           cart.setDiscount(d);
           setDiscountOpen(false);
         }}
@@ -409,36 +410,36 @@ export default function Sell() {
         onPick={(p) => {
           setCustomerOpen(false);
           cart.setParty(p ? { id: p.id, name: p.name, phone: p.phone, priceTier: p.priceTier, creditLimit: p.creditLimit } : null);
-          if (p) toast.show(`${p.name}: ${p.priceTier === 'wholesale' ? 'wholesale' : 'retail'} prices`, 'info', 'account-check');
+          if (p) toast.show(p.priceTier === 'wholesale' ? t('{name}: wholesale prices', { name: p.name }) : t('{name}: retail prices', { name: p.name }), 'info', 'account-check');
         }}
         kind="customer"
         money={money}
         allowWalkIn
-        title={`Choose ${customerWord(settings.businessType).toLowerCase()}`}
+        title={t('Choose {word}', { word: t(customerWord(settings.businessType)).toLowerCase() })}
       />
-      <Sheet visible={heldOpen} onClose={() => setHeldOpen(false)} title="Held sales" subtitle="Sales put aside to finish later">
+      <Sheet visible={heldOpen} onClose={() => setHeldOpen(false)} title={t('Held sales')} subtitle={t('Sales put aside to finish later')}>
         {cart.held.length === 0 ? (
-          <EmptyState icon="pause-circle-outline" title="Nothing on hold" message="Use Hold in the cart to serve another customer first." />
+          <EmptyState icon="pause-circle-outline" title={t('Nothing on hold')} message={t('Use Hold in the cart to serve another customer first.')} />
         ) : (
           cart.held.map((h, i) => {
-            const t = computeCart(h.state, pricing);
+            const k = computeCart(h.state, pricing);
             return (
               <Animated.View key={h.id} entering={enterItem(i)} style={styles.heldRow}>
                 <View style={{ flex: 1 }}>
                   <Text variant="bodyStrong">{h.label}</Text>
                   <Text variant="caption" tone="muted">
-                    {formatDateTime(h.savedAt, locale)} · {formatQty(t.itemCount)} items · {formatMoney(t.total, money)}
+                    {t('{dateTime} · {qty} items · {money}', { dateTime: formatDateTime(h.savedAt, locale), qty: formatQty(k.itemCount), money: formatMoney(k.total, money) })}
                   </Text>
                 </View>
                 <IconButton
                   icon="trash-can-outline"
                   size={38}
                   color={colors.danger}
-                  accessibilityLabel={`Delete held sale ${h.label}`}
+                  accessibilityLabel={t('Delete held sale {label}', { label: h.label })}
                   onPress={() => cart.dropHeld(h.id)}
                 />
                 <ClayButton
-                  label="Resume"
+                  label={t('Resume')}
                   size="sm"
                   onPress={() => {
                     cart.resume(h.id);

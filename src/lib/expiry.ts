@@ -1,4 +1,5 @@
 import { dayKey } from './dates';
+import { t } from '../i18n/core';
 
 /** Expiry dates are calendar days, stored as "YYYY-MM-DD". */
 export type ExpiryStatus = 'none' | 'expired' | 'today' | 'soon' | 'ok';
@@ -41,11 +42,11 @@ export function expiryStatus(expiry: string | null, alertDays: number, today: st
 export function expiryText(expiry: string, today: string = dayKey(new Date())): string {
   const d = daysUntil(expiry, today);
   if (d == null) return expiry;
-  if (d < -1) return `Expired ${-d} days ago`;
-  if (d === -1) return 'Expired yesterday';
-  if (d === 0) return 'Expires today';
-  if (d === 1) return '1 day left';
-  return `${d} days left`;
+  if (d < -1) return t('Expired {count} days ago', { count: -d });
+  if (d === -1) return t('Expired yesterday');
+  if (d === 0) return t('Expires today');
+  if (d === 1) return t('1 day left');
+  return t('{count} days left', { count: d });
 }
 
 /**

@@ -33,8 +33,11 @@ import { BusinessTypeSheet } from '@/components/BusinessTypePicker';
 import { BUSINESS_TYPES } from '@/lib/business';
 import { Guard } from '@/components/staff/Guard';
 import { useAccount } from '@/state/account';
+import { LANGUAGES, getLanguage, t, tk } from '@/i18n';
+import { readPrefs } from '@/state/prefs';
 
-const TAX_LABELS = ['Tax', 'VAT', 'GST', 'Sales tax'];
+/** Stored in English (receipts translate them at print time). */
+const TAX_LABELS = [tk('Tax'), tk('VAT'), tk('GST'), tk('Sales tax')];
 
 function BusinessSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const { settings, update } = useSettings();
@@ -59,11 +62,11 @@ function BusinessSheet({ visible, onClose }: { visible: boolean; onClose: () => 
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="Business details"
-      subtitle="Printed at the top of every receipt"
+      title={t('Business details')}
+      subtitle={t('Printed at the top of every receipt')}
       footer={
         <ClayButton
-          label="Save"
+          label={t('Save')}
           icon="check"
           full
           onPress={() => {
@@ -74,12 +77,12 @@ function BusinessSheet({ visible, onClose }: { visible: boolean; onClose: () => 
         />
       }
     >
-      <Field label="Business name" value={f.businessName} onChangeText={(t) => setF({ ...f, businessName: t })} icon="store-outline" />
-      <Field label="Address" value={f.address} onChangeText={(t) => setF({ ...f, address: t })} multiline />
-      <Field label="Phone" value={f.phone} onChangeText={(t) => setF({ ...f, phone: t })} keyboardType="phone-pad" icon="phone-outline" />
+      <Field label={t('Business name')} value={f.businessName} onChangeText={(text) => setF({ ...f, businessName: text })} icon="store-outline" />
+      <Field label={t('Address')} value={f.address} onChangeText={(text) => setF({ ...f, address: text })} multiline />
+      <Field label={t('Phone')} value={f.phone} onChangeText={(text) => setF({ ...f, phone: text })} keyboardType="phone-pad" icon="phone-outline" />
       <Row style={{ alignItems: 'flex-start' }}>
-        <Field containerStyle={{ flex: 1 }} label="ID label" value={f.taxIdLabel} onChangeText={(t) => setF({ ...f, taxIdLabel: t })} placeholder="NTN, VAT No…" />
-        <Field containerStyle={{ flex: 1.4 }} label="Number" value={f.taxId} onChangeText={(t) => setF({ ...f, taxId: t })} />
+        <Field containerStyle={{ flex: 1 }} label={t('ID label')} value={f.taxIdLabel} onChangeText={(text) => setF({ ...f, taxIdLabel: text })} placeholder={t('NTN, VAT No…')} />
+        <Field containerStyle={{ flex: 1.4 }} label={t('Number')} value={f.taxId} onChangeText={(text) => setF({ ...f, taxId: text })} />
       </Row>
     </Sheet>
   );
@@ -110,7 +113,7 @@ function SettingsScreenInner() {
     const r = parseQty(rate);
     if (r == null || r < 0 || r > 100) {
       setRate(settings.taxRate ? String(settings.taxRate / 100) : '');
-      toast.show('Tax rate must be between 0 and 100', 'warning');
+      toast.show(t('Tax rate must be between 0 and 100'), 'warning');
       return;
     }
     update({ taxRate: Math.round(r * 100) });
@@ -118,9 +121,9 @@ function SettingsScreenInner() {
 
   const loadDemo = () =>
     confirm({
-      title: 'Add demo products?',
-      message: '19 sample products with in-store barcodes will be added. Existing products are kept.',
-      confirmLabel: 'Add',
+      title: t('Add demo products?'),
+      message: t('19 sample products with in-store barcodes will be added. Existing products are kept.'),
+      confirmLabel: t('Add'),
       tone: 'primary',
       icon: 'package-variant-plus',
     }).then(async (ok) => {
@@ -128,7 +131,7 @@ function SettingsScreenInner() {
       setSeeding(true);
       try {
         const n = await seedSampleData(db, settings.currency);
-        toast.show(n > 0 ? `${n} demo products added` : 'Demo products are already there', 'success');
+        toast.show(n > 0 ? t('{n} demo products added', { n }) : t('Demo products are already there'), 'success');
       } finally {
         setSeeding(false);
       }
@@ -140,14 +143,14 @@ function SettingsScreenInner() {
 
   return (
     <ScrollScreen>
-      <Header title="Settings" subtitle="Shop, money, receipts and scanning" back />
+      <Header title={t('Settings')} subtitle={t('Shop, money, receipts and scanning')} back />
 
       <Animated.View entering={enterItem(0)}>
         <Clay rounded="xl">
           <ListRow
             icon="store-outline"
-            title={settings.businessName || 'Your business'}
-            subtitle={[settings.phone, settings.taxId ? `${settings.taxIdLabel} ${settings.taxId}` : ''].filter(Boolean).join(' · ') || 'Add address, phone and tax number'}
+            title={settings.businessName || t('Your business')}
+            subtitle={[settings.phone, settings.taxId ? `${settings.taxIdLabel} ${settings.taxId}` : ''].filter(Boolean).join(' · ') || t('Add address, phone and tax number')}
             onPress={() => setBizOpen(true)}
           />
           <Divider />
@@ -155,20 +158,33 @@ function SettingsScreenInner() {
             icon={settings.businessType === 'retail' ? 'storefront-outline' : 'truck-outline'}
             iconColor={colors.teal}
             iconBg={colors.tealSoft}
-            title={settings.businessType ? BUSINESS_TYPES[settings.businessType].label : 'Type of business'}
+            title={settings.businessType ? t(BUSINESS_TYPES[settings.businessType].label) : t('Type of business')}
             subtitle={
               settings.businessType === 'distributor' && settings.brands
-                ? `Brands: ${settings.brands}`
+                ? t('Brands: {brands}', { brands: settings.brands })
                 : settings.businessType
-                  ? BUSINESS_TYPES[settings.businessType].description
-                  : 'Shop, wholesale shop or distribution agency'
+                  ? t(BUSINESS_TYPES[settings.businessType].description)
+                  : t('Shop, wholesale shop or distribution agency')
             }
             onPress={() => setTypeOpen(true)}
           />
         </Clay>
       </Animated.View>
 
-      <SectionTitle title="Money and tax" />
+      <Animated.View entering={enterItem(0)} style={{ marginTop: space.md }}>
+        <Clay rounded="xl">
+          <ListRow
+            icon="palette-outline"
+            iconColor={colors.plum}
+            iconBg={colors.plumSoft}
+            title={t('Appearance & language')}
+            subtitle={`${t(THEME_NAMES[readPrefs().theme])} · ${LANGUAGES.find((l) => l.code === getLanguage())?.native ?? 'English'}`}
+            onPress={() => router.push('/display')}
+          />
+        </Clay>
+      </Animated.View>
+
+      <SectionTitle title={t('Money and tax')} />
       <Animated.View entering={enterItem(1)}>
         <Clay rounded="xl" style={{ gap: space.sm }}>
           <ListRow
@@ -176,11 +192,11 @@ function SettingsScreenInner() {
             iconColor={colors.success}
             iconBg={colors.successSoft}
             title={`${cur.code} · ${cur.name}`}
-            subtitle={`Example: ${formatMoney(1234567, money)}`}
+            subtitle={t('Example: {money}', { money: formatMoney(1234567, money) })}
             onPress={() => router.push('/currency')}
           />
           <Text variant="label" tone="soft">
-            Decimal places
+            {t('Decimal places')}
           </Text>
           <Segmented
             options={[
@@ -193,24 +209,24 @@ function SettingsScreenInner() {
             onChange={(v) => update({ decimals: Number(v) })}
           />
           <Text variant="caption" tone="muted">
-            Prices and totals are rounded to this. Use 0 if your shop works in whole amounts.
+            {t('Prices and totals are rounded to this. Use 0 if your shop works in whole amounts.')}
           </Text>
           <Divider />
-          {switchRow('Charge tax', settings.taxEnabled ? `${settings.taxLabel} ${formatPercent(settings.taxRate)}` : 'Off', settings.taxEnabled, (v) =>
+          {switchRow(t('Charge tax'), settings.taxEnabled ? `${t(settings.taxLabel)} ${formatPercent(settings.taxRate)}` : t('Off'), settings.taxEnabled, (v) =>
             update({ taxEnabled: v }),
           )}
           {settings.taxEnabled ? (
             <View style={{ gap: space.md }}>
               <Row style={{ flexWrap: 'wrap' }}>
                 {TAX_LABELS.map((l) => (
-                  <Chip key={l} label={l} selected={settings.taxLabel === l} onPress={() => update({ taxLabel: l })} />
+                  <Chip key={l} label={t(l)} selected={settings.taxLabel === l} onPress={() => update({ taxLabel: l })} />
                 ))}
               </Row>
-              <Field label="Default rate" value={rate} onChangeText={setRate} onEndEditing={commitRate} keyboardType="decimal-pad" suffix="%" />
+              <Field label={t('Default rate')} value={rate} onChangeText={setRate} onEndEditing={commitRate} keyboardType="decimal-pad" suffix="%" />
               <Segmented
                 options={[
-                  { value: 'exclusive', label: 'Added at checkout' },
-                  { value: 'inclusive', label: 'Included in prices' },
+                  { value: 'exclusive', label: t('Added at checkout') },
+                  { value: 'inclusive', label: t('Included in prices') },
                 ]}
                 value={settings.taxMode}
                 onChange={(v) => update({ taxMode: v })}
@@ -220,26 +236,26 @@ function SettingsScreenInner() {
         </Clay>
       </Animated.View>
 
-      <SectionTitle title="Receipts" />
+      <SectionTitle title={t('Receipts')} />
       <Animated.View entering={enterItem(2)}>
         <Clay rounded="xl" style={{ gap: space.md }}>
           <Field
-            label="Receipt number prefix"
+            label={t('Receipt number prefix')}
             value={prefix}
             onChangeText={setPrefix}
             onEndEditing={() => update({ invoicePrefix: prefix.trim() })}
             autoCapitalize="characters"
-            hint={`Next receipts look like ${prefix.trim() || ''}000123`}
+            hint={t('Next receipts look like {prefix}000123', { prefix: prefix.trim() || '' })}
           />
           <Field
-            label="Purchase number prefix"
+            label={t('Purchase number prefix')}
             value={purchasePrefix}
             onChangeText={setPurchasePrefix}
             onEndEditing={() => update({ purchasePrefix: purchasePrefix.trim() || 'PUR-' })}
             autoCapitalize="characters"
           />
           <Field
-            label="Footer message"
+            label={t('Footer message')}
             value={footer}
             onChangeText={setFooter}
             onEndEditing={() => update({ receiptFooter: footer.trim() })}
@@ -248,34 +264,34 @@ function SettingsScreenInner() {
         </Clay>
       </Animated.View>
 
-      <SectionTitle title="A4 invoices, quotations and orders" />
+      <SectionTitle title={t('A4 invoices, quotations and orders')} />
       <Animated.View entering={enterItem(3)}>
         <Clay rounded="xl" style={{ gap: space.md }}>
           <Field
-            label="Payment details on invoices"
+            label={t('Payment details on invoices')}
             value={bank}
             onChangeText={setBank}
             onEndEditing={() => update({ bankDetails: bank })}
             multiline
-            placeholder={'e.g. Bank name, account title\nIBAN / account no.\nMobile wallet number'}
+            placeholder={t('e.g. Bank name, account title\nIBAN / account no.\nMobile wallet number')}
           />
           <Field
-            label="Terms and conditions"
+            label={t('Terms and conditions')}
             value={terms}
             onChangeText={setTerms}
             onEndEditing={() => update({ invoiceTerms: terms })}
             multiline
-            placeholder="e.g. Goods once sold can be returned within 7 days with the bill."
+            placeholder={t('e.g. Goods once sold can be returned within 7 days with the bill.')}
           />
           <Text variant="label" tone="soft">
-            Quotations valid for
+            {t('Quotations valid for')}
           </Text>
           <Segmented
             options={[
-              { value: '3', label: '3 days' },
-              { value: '7', label: '7 days' },
-              { value: '15', label: '15 days' },
-              { value: '30', label: '30 days' },
+              { value: '3', label: t('3 days') },
+              { value: '7', label: t('7 days') },
+              { value: '15', label: t('15 days') },
+              { value: '30', label: t('30 days') },
             ]}
             value={String(settings.quoteValidDays) as '3' | '7' | '15' | '30'}
             onChange={(v) => update({ quoteValidDays: Number(v) })}
@@ -283,7 +299,7 @@ function SettingsScreenInner() {
           <Row style={{ alignItems: 'flex-start' }}>
             <Field
               containerStyle={{ flex: 1 }}
-              label="Order no."
+              label={t('Order no.')}
               value={orderPrefix}
               onChangeText={setOrderPrefix}
               onEndEditing={() => update({ orderPrefix: orderPrefix.trim() || 'SO-' })}
@@ -291,7 +307,7 @@ function SettingsScreenInner() {
             />
             <Field
               containerStyle={{ flex: 1 }}
-              label="Quote no."
+              label={t('Quote no.')}
               value={quotePrefix}
               onChangeText={setQuotePrefix}
               onEndEditing={() => update({ quotePrefix: quotePrefix.trim() || 'QT-' })}
@@ -299,7 +315,7 @@ function SettingsScreenInner() {
             />
             <Field
               containerStyle={{ flex: 1 }}
-              label="Return no."
+              label={t('Return no.')}
               value={returnPrefix}
               onChangeText={setReturnPrefix}
               onEndEditing={() => update({ returnPrefix: returnPrefix.trim() || 'RET-' })}
@@ -309,33 +325,33 @@ function SettingsScreenInner() {
         </Clay>
       </Animated.View>
 
-      <SectionTitle title="Scanning and feedback" />
+      <SectionTitle title={t('Scanning and feedback')} />
       <Animated.View entering={enterItem(3)}>
         <Clay rounded="xl">
-          {switchRow('Scan beep', 'Play a beep when a barcode is read', settings.beep, (v) => update({ beep: v }))}
+          {switchRow(t('Scan beep'), t('Play a beep when a barcode is read'), settings.beep, (v) => update({ beep: v }))}
           <Divider />
-          {switchRow('Vibration', 'Haptic feedback on taps and scans', settings.haptics, (v) => update({ haptics: v }))}
+          {switchRow(t('Vibration'), t('Haptic feedback on taps and scans'), settings.haptics, (v) => update({ haptics: v }))}
           <Divider />
           {switchRow(
-            'Bluetooth / USB scanner',
-            'Keep the Sell screen ready for a keyboard-style scanner',
+            t('Bluetooth / USB scanner'),
+            t('Keep the Sell screen ready for a keyboard-style scanner'),
             settings.hardwareScanner,
             (v) => update({ hardwareScanner: v }),
           )}
           <Divider />
-          {switchRow('Stock warnings', 'Warn when selling more than in stock', settings.warnOutOfStock, (v) => update({ warnOutOfStock: v }))}
+          {switchRow(t('Stock warnings'), t('Warn when selling more than in stock'), settings.warnOutOfStock, (v) => update({ warnOutOfStock: v }))}
         </Clay>
       </Animated.View>
 
-      <SectionTitle title="Account and staff" />
+      <SectionTitle title={t('Account and staff')} />
       <Animated.View entering={enterItem(4)}>
         <Clay rounded="xl">
           <ListRow
             icon="cloud-lock-outline"
             iconColor={colors.sky}
             iconBg={colors.skySoft}
-            title="Account & cloud backup"
-            subtitle={account.user ? `Signed in as ${account.user.email}` : 'Optional: daily backup to the cloud'}
+            title={t('Account & cloud backup')}
+            subtitle={account.user ? t('Signed in as {email}', { email: account.user.email }) : t('Optional: daily backup to the cloud')}
             onPress={() => router.push('/account')}
           />
           <Divider />
@@ -343,53 +359,53 @@ function SettingsScreenInner() {
             icon="account-group-outline"
             iconColor={colors.teal}
             iconBg={colors.tealSoft}
-            title="Staff & PINs"
-            subtitle={settings.staffEnabled ? 'On: everyone signs in with a PIN' : 'Off: give each person their own PIN'}
+            title={t('Staff & PINs')}
+            subtitle={settings.staffEnabled ? t('On: everyone signs in with a PIN') : t('Off: give each person their own PIN')}
             onPress={() => router.push('/staff')}
           />
         </Clay>
       </Animated.View>
 
-      <SectionTitle title="Money, reports and backup" />
+      <SectionTitle title={t('Money, reports and backup')} />
       <Animated.View entering={enterItem(4)}>
         <Clay rounded="xl">
           {switchRow(
-            'Cash drawer shifts',
-            'Open the drawer with a float, close it with a count, see short or over',
+            t('Cash drawer shifts'),
+            t('Open the drawer with a float, close it with a count, see short or over'),
             settings.shiftsEnabled,
             (v) => update({ shiftsEnabled: v }),
           )}
           <Divider />
-          <ListRow icon="cash-register" iconColor={colors.success} iconBg={colors.successSoft} title="Cash drawer" subtitle="Current shift and past shift reports" onPress={() => router.push('/drawer')} />
+          <ListRow icon="cash-register" iconColor={colors.success} iconBg={colors.successSoft} title={t('Cash drawer')} subtitle={t('Current shift and past shift reports')} onPress={() => router.push('/drawer')} />
           <Divider />
-          <ListRow icon="chart-box-outline" iconColor={colors.teal} iconBg={colors.tealSoft} title="Reports" subtitle="Sales, profit, expenses, tax, best sellers" onPress={() => router.push('/reports')} />
+          <ListRow icon="chart-box-outline" iconColor={colors.teal} iconBg={colors.tealSoft} title={t('Reports')} subtitle={t('Sales, profit, expenses, tax, best sellers')} onPress={() => router.push('/reports')} />
           <Divider />
-          <ListRow icon="wallet-outline" iconColor={colors.warning} iconBg={colors.warningSoft} title="Expenses" subtitle="Rent, bills, salaries and other costs" onPress={() => router.push('/expenses')} />
+          <ListRow icon="wallet-outline" iconColor={colors.warning} iconBg={colors.warningSoft} title={t('Expenses')} subtitle={t('Rent, bills, salaries and other costs')} onPress={() => router.push('/expenses')} />
           <Divider />
           <ListRow
             icon="database-export-outline"
             iconColor={colors.sky}
             iconBg={colors.skySoft}
-            title="Export & backup"
-            subtitle={settings.lastBackupAt ? `Last backup ${formatDateTime(settings.lastBackupAt, locale)}` : 'No backup yet: save a copy of your data'}
+            title={t('Export & backup')}
+            subtitle={settings.lastBackupAt ? t('Last backup {dateTime}', { dateTime: formatDateTime(settings.lastBackupAt, locale) }) : t('No backup yet: save a copy of your data')}
             onPress={() => router.push('/export')}
           />
         </Clay>
       </Animated.View>
 
-      <SectionTitle title="Stock, expiry and labels" />
+      <SectionTitle title={t('Stock, expiry and labels')} />
       <Animated.View entering={enterItem(4)}>
         <Clay rounded="xl" style={{ gap: space.md }}>
           <Text variant="label" tone="soft">
-            Warn about expiry this many days ahead
+            {t('Warn about expiry this many days ahead')}
           </Text>
           <Segmented
             options={[
-              { value: '7', label: '7 days' },
-              { value: '15', label: '15 days' },
-              { value: '30', label: '30 days' },
-              { value: '60', label: '60 days' },
-              { value: '90', label: '90 days' },
+              { value: '7', label: t('7 days') },
+              { value: '15', label: t('15 days') },
+              { value: '30', label: t('30 days') },
+              { value: '60', label: t('60 days') },
+              { value: '90', label: t('90 days') },
             ]}
             value={String(settings.expiryAlertDays) as '7' | '15' | '30' | '60' | '90'}
             onChange={(v) => update({ expiryAlertDays: Number(v) })}
@@ -397,7 +413,7 @@ function SettingsScreenInner() {
           <Row style={{ alignItems: 'flex-start' }}>
             <Field
               containerStyle={{ flex: 1 }}
-              label="Stock count no."
+              label={t('Stock count no.')}
               value={countPrefix}
               onChangeText={setCountPrefix}
               onEndEditing={() => update({ countPrefix: countPrefix.trim() || 'CNT-' })}
@@ -409,37 +425,37 @@ function SettingsScreenInner() {
       </Animated.View>
       <Animated.View entering={enterItem(4)}>
         <Clay rounded="xl">
-          <ListRow icon="clipboard-check-outline" iconColor={colors.success} iconBg={colors.successSoft} title="Stock counts" subtitle="Count the shelf and correct the stock" onPress={() => router.push('/counts')} />
+          <ListRow icon="clipboard-check-outline" iconColor={colors.success} iconBg={colors.successSoft} title={t('Stock counts')} subtitle={t('Count the shelf and correct the stock')} onPress={() => router.push('/counts')} />
           <Divider />
-          <ListRow icon="calendar-clock" iconColor={colors.warning} iconBg={colors.warningSoft} title="Expiry alerts" subtitle="Expired and soon-to-expire batches" onPress={() => router.push('/expiry')} />
+          <ListRow icon="calendar-clock" iconColor={colors.warning} iconBg={colors.warningSoft} title={t('Expiry alerts')} subtitle={t('Expired and soon-to-expire batches')} onPress={() => router.push('/expiry')} />
           <Divider />
-          <ListRow icon="tag-multiple-outline" iconColor={colors.primary} iconBg={colors.primarySoft} title="Labels" subtitle="Barcode and price stickers, A4 or label printer" onPress={() => router.push('/labels')} />
+          <ListRow icon="tag-multiple-outline" iconColor={colors.primary} iconBg={colors.primarySoft} title={t('Labels')} subtitle={t('Barcode and price stickers, A4 or label printer')} onPress={() => router.push('/labels')} />
         </Clay>
       </Animated.View>
 
-      <SectionTitle title="Catalogue" />
+      <SectionTitle title={t('Catalogue')} />
       <Animated.View entering={enterItem(5)}>
         <Clay rounded="xl">
-          <ListRow icon="shape-outline" iconColor={colors.plum} iconBg={colors.plumSoft} title="Categories" subtitle="Group products and colour-code tiles" onPress={() => router.push('/categories')} />
+          <ListRow icon="shape-outline" iconColor={colors.plum} iconBg={colors.plumSoft} title={t('Categories')} subtitle={t('Group products and colour-code tiles')} onPress={() => router.push('/categories')} />
           <Divider />
           <ListRow
             icon="package-variant-plus"
             iconColor={colors.sky}
             iconBg={colors.skySoft}
-            title={seeding ? 'Adding…' : 'Add demo products'}
-            subtitle="Sample items with barcodes, for practice"
+            title={seeding ? t('Adding…') : t('Add demo products')}
+            subtitle={t('Sample items with barcodes, for practice')}
             onPress={seeding ? undefined : loadDemo}
           />
         </Clay>
       </Animated.View>
 
-      <SectionTitle title="Coming next" />
+      <SectionTitle title={t('Coming next')} />
       <Clay rounded="xl" color={colors.tealSoft} style={{ gap: 6 }}>
         <Text variant="bodyStrong" tone="teal">
-          Bluetooth receipt printers, Urdu and other languages (right-to-left), dark mode and Google sign-in.
+          {t('Bluetooth receipt printers, a cash drawer that opens itself, and Google sign-in.')}
         </Text>
         <Text variant="caption" tone="muted">
-          Dukaan360 {Constants.expoConfig?.version ?? ''} · data is stored only on this device
+          {t('Dukaan360 {version} · data is stored only on this device', { version: Constants.expoConfig?.version ?? '' })}
         </Text>
       </Clay>
 
@@ -450,9 +466,11 @@ function SettingsScreenInner() {
 }
 
 
+const THEME_NAMES = { system: 'Same as phone', light: 'Light', dark: 'Dark' } as const;
+
 export default function SettingsScreen() {
   return (
-    <Guard perm="settings" title="Settings">
+    <Guard perm="settings" title={t('Settings')}>
       <SettingsScreenInner />
     </Guard>
   );

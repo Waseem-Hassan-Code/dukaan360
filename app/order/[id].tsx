@@ -17,6 +17,7 @@ import { a4Html, orderDocument } from '@/lib/documentHtml';
 import { dayKey, formatDateTime } from '@/lib/dates';
 import { formatDay } from '@/lib/expiry';
 import { formatMoney, formatQty } from '@/lib/money';
+import { t } from '@/i18n';
 
 export default function OrderDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -52,10 +53,10 @@ export default function OrderDetail() {
           : null;
       const { uri } = await Print.printToFileAsync({ html: a4Html(orderDocument(o, billTo, settings.quoteValidDays), business, docExtras, money) });
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `${isQuote ? 'Quotation' : 'Order'} ${o.number}` });
+        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `${isQuote ? t('Quotation') : t('Order')} ${o.number}` });
       }
     } catch {
-      toast.show('Could not create the PDF', 'danger');
+      toast.show(t('Could not create the PDF'), 'danger');
     } finally {
       setBusy(null);
     }
@@ -67,13 +68,13 @@ export default function OrderDetail() {
     try {
       const { cart: next, missing } = await cartFromOrder(db, o);
       if (next.lines.length === 0) {
-        toast.show('None of these products exist any more', 'warning');
+        toast.show(t('None of these products exist any more'), 'warning');
         return;
       }
       cart.load(next);
       successFeedback();
-      if (missing.length) toast.show(`Skipped (no longer in stock list): ${missing.join(', ')}`, 'warning');
-      else if (cart.cart.lines.length > 0) toast.show('Your previous sale was put on hold', 'info', 'pause-circle-outline');
+      if (missing.length) toast.show(t('Skipped (no longer in stock list): {names}', { names: missing.join(', ') }), 'warning');
+      else if (cart.cart.lines.length > 0) toast.show(t('Your previous sale was put on hold'), 'info', 'pause-circle-outline');
       router.navigate('/sell');
     } finally {
       setBusy(null);
@@ -83,10 +84,10 @@ export default function OrderDetail() {
   const cancel = () => {
     if (!o) return;
     confirm({
-      title: `Cancel ${o.number}?`,
-      message: 'Nothing changes in stock or accounts. You can reopen it later.',
-      confirmLabel: 'Cancel it',
-      cancelLabel: 'Keep',
+      title: t('Cancel {number}?', { number: o.number }),
+      message: t('Nothing changes in stock or accounts. You can reopen it later.'),
+      confirmLabel: t('Cancel it'),
+      cancelLabel: t('Keep'),
       tone: 'danger',
       icon: 'close-circle-outline',
     }).then((ok) => {
@@ -96,21 +97,21 @@ export default function OrderDetail() {
 
   return (
     <ScrollScreen tabBar={false}>
-      <Header title={o?.number ?? (isQuote ? 'Quotation' : 'Order')} subtitle={o ? formatDateTime(o.createdAt, locale) : ' '} back />
+      <Header title={o?.number ?? (isQuote ? t('Quotation') : t('Order'))} subtitle={o ? formatDateTime(o.createdAt, locale) : ' '} back />
       {o ? (
         <>
           <Animated.View entering={enterItem(0)}>
             <ClayTint color={o.status === 'cancelled' ? colors.muted : o.status === 'delivered' ? colors.success : accent} rounded="xl" style={styles.hero}>
               <Row>
                 <Text variant="label" color="rgba(255,255,255,0.9)" style={{ flex: 1 }}>
-                  {isQuote ? 'Quotation' : 'Order to deliver'}
-                  {o.status === 'delivered' ? (isQuote ? ' · accepted' : ' · delivered') : o.status === 'cancelled' ? ' · cancelled' : ''}
+                  {isQuote ? t('Quotation') : t('Order to deliver')}
+                  {o.status === 'delivered' ? (isQuote ? t(' · accepted') : t(' · delivered')) : o.status === 'cancelled' ? t(' · cancelled') : ''}
                 </Text>
                 {o.kind === 'wholesale' ? (
                   <Row gap={4}>
                     <Icon name="truck-outline" size={14} color={colors.white} />
                     <Text variant="caption" color={colors.white}>
-                      Wholesale
+                      {t('Wholesale')}
                     </Text>
                   </Row>
                 ) : null}
@@ -122,7 +123,7 @@ export default function OrderDetail() {
                 {[
                   party?.name ?? o.customerName,
                   o.area,
-                  o.dueDate ? `${isQuote ? 'Valid until' : 'Deliver'} ${formatDay(o.dueDate, locale)}` : null,
+                  o.dueDate ? `${isQuote ? t('Valid until') : t('Deliver')} ${formatDay(o.dueDate, locale)}` : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -131,7 +132,7 @@ export default function OrderDetail() {
           </Animated.View>
 
           {o.status === 'open' && o.dueDate && o.dueDate < today ? (
-            <Badge label={isQuote ? 'This quotation has expired' : 'Delivery date has passed'} tone="danger" icon="clock-alert-outline" />
+            <Badge label={isQuote ? t('This quotation has expired') : t('Delivery date has passed')} tone="danger" icon="clock-alert-outline" />
           ) : null}
 
           <Animated.View entering={enterItem(1)}>
@@ -152,9 +153,9 @@ export default function OrderDetail() {
                 </View>
               ))}
               <Divider />
-              {o.discount > 0 ? <Line label="Discount" value={`−${formatMoney(o.discount, money)}`} /> : null}
+              {o.discount > 0 ? <Line label={t('Discount')} value={`−${formatMoney(o.discount, money)}`} /> : null}
               {o.tax > 0 ? <Line label={settings.taxLabel} value={formatMoney(o.tax, money)} /> : null}
-              <Line label="Total" value={formatMoney(o.total, money)} strong />
+              <Line label={t('Total')} value={formatMoney(o.total, money)} strong />
             </Clay>
           </Animated.View>
 
@@ -169,7 +170,7 @@ export default function OrderDetail() {
           <Animated.View entering={enterUp(120)} style={{ gap: space.sm }}>
             {o.status === 'open' ? (
               <ClayButton
-                label={isQuote ? 'Turn into a sale' : 'Deliver and bill'}
+                label={isQuote ? t('Turn into a sale') : t('Deliver and bill')}
                 icon={isQuote ? 'cash-register' : 'truck-check-outline'}
                 size="lg"
                 variant={isQuote ? 'teal' : 'primary'}
@@ -180,7 +181,7 @@ export default function OrderDetail() {
             ) : null}
             {o.status === 'delivered' && o.saleId ? (
               <ClayButton
-                label={`Open invoice ${o.saleNumber ?? ''}`}
+                label={t('Open invoice {saleNumber}', { saleNumber: o.saleNumber ?? '' })}
                 icon="receipt-text-outline"
                 variant="success"
                 onPress={() => router.push({ pathname: '/receipt/[id]', params: { id: String(o.saleId) } })}
@@ -188,16 +189,16 @@ export default function OrderDetail() {
               />
             ) : null}
             <Row>
-              <ClayButton label="Share PDF" icon="share-variant-outline" variant="neutral" onPress={share} loading={busy === 'pdf'} style={{ flex: 1 }} full />
+              <ClayButton label={t('Share PDF')} icon="share-variant-outline" variant="neutral" onPress={share} loading={busy === 'pdf'} style={{ flex: 1 }} full />
               {o.status === 'open' ? (
-                <ClayButton label="Cancel" icon="close-circle-outline" variant="neutral" onPress={cancel} style={{ flex: 1 }} full />
+                <ClayButton label={t('Cancel')} icon="close-circle-outline" variant="neutral" onPress={cancel} style={{ flex: 1 }} full />
               ) : o.status === 'cancelled' ? (
-                <ClayButton label="Reopen" icon="restore" variant="neutral" onPress={() => setOrderStatus(db, o.id, 'open')} style={{ flex: 1 }} full />
+                <ClayButton label={t('Reopen')} icon="restore" variant="neutral" onPress={() => setOrderStatus(db, o.id, 'open')} style={{ flex: 1 }} full />
               ) : null}
             </Row>
             {o.status === 'open' ? (
               <Text variant="caption" tone="muted" align="center">
-                {isQuote ? 'Turning it into a sale' : 'Delivering'} loads the items into Sell. Change quantities if needed, then charge as usual: cash, part payment or on account.
+                {isQuote ? t('Turning it into a sale') : t('Delivering')}{' '}{t('loads the items into Sell. Change quantities if needed, then charge as usual: cash, part payment or on account.')}
               </Text>
             ) : null}
           </Animated.View>

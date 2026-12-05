@@ -37,6 +37,7 @@ import { newLineKey, priceFor } from '@/lib/cart';
 import { cleanScan } from '@/lib/barcode';
 import { formatMoney, formatQty } from '@/lib/money';
 import { Guard } from '@/components/staff/Guard';
+import { t, tn } from '@/i18n';
 
 type PriceMode = 'retail' | 'wholesale' | 'none';
 
@@ -48,7 +49,7 @@ function makeRow(product: Product, pack: ProductPack | null, copies: number, ext
     productId: product.id,
     packId: pack?.id ?? null,
     name: product.name,
-    unitText: pack ? `${pack.name} of ${formatQty(pack.factor)}` : null,
+    unitText: pack ? t('{name} of {qty}', { name: pack.name, qty: formatQty(pack.factor) }) : null,
     code: pack ? pack.barcode : product.barcode,
     price: null,
     extra,
@@ -108,7 +109,7 @@ function LabelsInner() {
         if (!hit) return null;
         add(hit.product, hit.pack);
         const r = rowsRef.current.find((x) => x.productId === hit.product.id && x.packId === (hit.pack?.id ?? null));
-        return { title: hit.product.name, detail: `${(r?.copies ?? 0) + 1} label(s)${hit.pack ? ` · ${hit.pack.name}` : ''}` };
+        return { title: hit.product.name, detail: `${tn('{count} label', '{count} labels', (r?.copies ?? 0) + 1)}${hit.pack ? ` · ${hit.pack.name}` : ''}` };
       }),
     [db, add],
   );
@@ -130,7 +131,7 @@ function LabelsInner() {
   const switchPack = (row: Row_, pack: ProductPack | null) =>
     patch(row.key, {
       packId: pack?.id ?? null,
-      unitText: pack ? `${pack.name} of ${formatQty(pack.factor)}` : null,
+      unitText: pack ? t('{name} of {qty}', { name: pack.name, qty: formatQty(pack.factor) }) : null,
       code: pack ? pack.barcode : row.product.barcode,
     });
 
@@ -158,9 +159,9 @@ function LabelsInner() {
       }
       setRows((rs) => rs.map((r) => (r.code ? r : { ...r, code: assigned.get(`${r.productId}:${r.packId ?? ''}`) ?? null })));
       successFeedback();
-      toast.show(`${assigned.size} in-store barcode${assigned.size === 1 ? '' : 's'} created`);
+      toast.show(tn('{count} in-store barcode created', '{count} in-store barcodes created', assigned.size));
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not create barcodes', 'danger');
+      toast.show(e instanceof Error ? t(e.message) : t('Could not create barcodes'), 'danger');
     } finally {
       setBusy(null);
     }
@@ -194,10 +195,10 @@ function LabelsInner() {
     try {
       const { uri } = await Print.printToFileAsync({ html: html(), width: layout.pageW * 2.8346, height: layout.pageH * 2.8346 });
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: 'Labels' });
+        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: t('Labels') });
       }
     } catch {
-      toast.show('Could not create the PDF', 'danger');
+      toast.show(t('Could not create the PDF'), 'danger');
     } finally {
       setBusy(null);
     }
@@ -211,13 +212,13 @@ function LabelsInner() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Header title="Labels" subtitle="Barcode and price stickers" back />
+        <Header title={t('Labels')} subtitle={t('Barcode and price stickers')} back />
 
         <Animated.View entering={enterItem(0)} style={{ gap: space.sm }}>
           <Field
             value={search}
             onChangeText={setSearch}
-            placeholder="Search a product or scan"
+            placeholder={t('Search a product or scan')}
             icon="magnify"
             autoCorrect={false}
             returnKeyType="search"
@@ -226,7 +227,7 @@ function LabelsInner() {
               <IconButton
                 icon="barcode-scan"
                 size={36}
-                accessibilityLabel="Scan with camera"
+                accessibilityLabel={t('Scan with camera')}
                 onPress={() => router.push({ pathname: '/scanner', params: { mode: 'collect', target: 'labels' } })}
               />
             }
@@ -241,7 +242,7 @@ function LabelsInner() {
                     setSearch('');
                   }}
                   pressedScale={0.98}
-                  accessibilityLabel={`Add labels for ${p.name}`}
+                  accessibilityLabel={t('Add labels for {name}', { name: p.name })}
                 >
                   {i > 0 ? <Divider style={{ marginVertical: 0 }} /> : null}
                   <Row style={styles.result}>
@@ -250,7 +251,7 @@ function LabelsInner() {
                       {p.name}
                     </Text>
                     <Text variant="caption" tone="muted">
-                      {p.barcode ?? 'no barcode'}
+                      {p.barcode ?? t('no barcode')}
                     </Text>
                   </Row>
                 </PressableScale>
@@ -263,8 +264,8 @@ function LabelsInner() {
           <Clay rounded="xl">
             <EmptyState
               icon="tag-multiple-outline"
-              title="No labels yet"
-              message="Search or scan products. From a purchase, tap “Print labels” to fill this list with what came in."
+              title={t('No labels yet')}
+              message={t('Search or scan products. From a purchase, tap “Print labels” to fill this list with what came in.')}
             />
           </Clay>
         ) : (
@@ -278,7 +279,7 @@ function LabelsInner() {
                       {r.name}
                     </Text>
                     <Text variant="caption" tone={r.code ? 'muted' : 'warning'} numberOfLines={1}>
-                      {[r.unitText, r.code ?? 'No barcode', r.extra, items[i]?.price != null ? formatMoney(items[i].price as number, money) : null]
+                      {[r.unitText, r.code ?? t('No barcode'), r.extra, items[i]?.price != null ? formatMoney(items[i].price as number, money) : null]
                         .filter(Boolean)
                         .join(' · ')}
                     </Text>
@@ -307,25 +308,24 @@ function LabelsInner() {
           <Animated.View entering={enterUp()}>
             <Clay rounded="lg" color="rgba(230, 160, 40, 0.14)" style={{ gap: space.sm }}>
               <Text variant="bodyStrong">
-                {missing.length} item{missing.length === 1 ? ' has' : 's have'} no barcode
+                {tn('{count} item has no barcode', '{count} items have no barcode', missing.length)}
               </Text>
               <Text variant="caption" tone="muted">
-                Give them in-store barcodes (EAN-13 starting with 200). They are saved on the products, so scanning the printed labels works
-                straight away.
+                {t('Give them in-store barcodes (EAN-13 starting with 200). They are saved on the products, so scanning the printed labels works straight away.')}
               </Text>
-              <ClayButton label="Create in-store barcodes" icon="auto-fix" variant="neutral" size="sm" onPress={giveCodes} loading={busy === 'codes'} />
+              <ClayButton label={t('Create in-store barcodes')} icon="auto-fix" variant="neutral" size="sm" onPress={giveCodes} loading={busy === 'codes'} />
             </Clay>
           </Animated.View>
         ) : null}
 
         <Animated.View entering={enterItem(2)}>
           <Clay rounded="xl" style={{ gap: space.md }}>
-            <Text variant="subheading">Paper</Text>
+            <Text variant="subheading">{t('Paper')}</Text>
             <Row style={{ flexWrap: 'wrap' }}>
               {LABEL_LAYOUTS.map((l) => (
                 <Chip
                   key={l.id}
-                  label={`${l.title} · ${l.hint}`}
+                  label={`${t(l.title)} · ${t(l.hint)}`}
                   icon={l.kind === 'roll' ? 'printer-pos-outline' : 'file-outline'}
                   selected={layout.id === l.id}
                   onPress={() => update({ labelLayout: l.id })}
@@ -335,9 +335,9 @@ function LabelsInner() {
             {layout.kind === 'sheet' ? (
               <Row>
                 <View style={{ flex: 1 }}>
-                  <Text variant="bodyStrong">Start at label</Text>
+                  <Text variant="bodyStrong">{t('Start at label')}</Text>
                   <Text variant="caption" tone="muted">
-                    Skip stickers already used on a part-used sheet.
+                    {t('Skip stickers already used on a part-used sheet.')}
                   </Text>
                 </View>
                 <Stepper value={skip + 1} min={1} onChange={(v) => setSkip(Math.min(layout.cols * layout.rows - 1, Math.max(0, v - 1)))} />
@@ -345,13 +345,13 @@ function LabelsInner() {
             ) : null}
             <Divider />
             <Text variant="label" tone="soft">
-              Price on the label
+              {t('Price on the label')}
             </Text>
             <Segmented<PriceMode>
               options={[
-                { value: 'retail', label: 'Retail' },
-                { value: 'wholesale', label: 'Wholesale' },
-                { value: 'none', label: 'No price' },
+                { value: 'retail', label: t('Retail') },
+                { value: 'wholesale', label: t('Wholesale') },
+                { value: 'none', label: t('No price') },
               ]}
               value={priceMode}
               onChange={(v) => {
@@ -361,15 +361,15 @@ function LabelsInner() {
             />
             <Row>
               <Text variant="bodyStrong" style={{ flex: 1 }}>
-                Product name
+                {t('Product name')}
               </Text>
-              <ClaySwitch value={settings.labelShowName} onChange={(v) => update({ labelShowName: v })} accessibilityLabel="Show product name" />
+              <ClaySwitch value={settings.labelShowName} onChange={(v) => update({ labelShowName: v })} accessibilityLabel={t('Show product name')} />
             </Row>
             <Row>
               <Text variant="bodyStrong" style={{ flex: 1 }}>
-                Shop name {business.name ? `(${business.name})` : ''}
+                {t('Shop name')}{' '}{business.name ? `(${business.name})` : ''}
               </Text>
-              <ClaySwitch value={settings.labelShowBusiness} onChange={(v) => update({ labelShowBusiness: v })} accessibilityLabel="Show shop name" />
+              <ClaySwitch value={settings.labelShowBusiness} onChange={(v) => update({ labelShowBusiness: v })} accessibilityLabel={t('Show shop name')} />
             </Row>
           </Clay>
         </Animated.View>
@@ -377,11 +377,11 @@ function LabelsInner() {
 
       <View style={[styles.bar, { paddingBottom: insets.bottom + space.md }]}>
         <Text variant="caption" tone="muted" align="center">
-          {total ? `${total} label${total === 1 ? '' : 's'} · ${sheets} ${layout.kind === 'roll' ? 'on the roll' : sheets === 1 ? 'sheet' : 'sheets'}` : 'Add products to print'}
+          {total ? `${tn('{count} label', '{count} labels', total)} · ${layout.kind === 'roll' ? t('on the roll') : tn('{count} sheet', '{count} sheets', sheets)}` : t('Add products to print')}
         </Text>
         <Row>
-          <ClayButton label="Share PDF" icon="share-variant-outline" variant="neutral" onPress={share} loading={busy === 'share'} disabled={!total} />
-          <ClayButton label="Print" icon="printer-outline" onPress={print} loading={busy === 'print'} disabled={!total} style={{ flex: 1 }} full />
+          <ClayButton label={t('Share PDF')} icon="share-variant-outline" variant="neutral" onPress={share} loading={busy === 'share'} disabled={!total} />
+          <ClayButton label={t('Print')} icon="printer-outline" onPress={print} loading={busy === 'print'} disabled={!total} style={{ flex: 1 }} full />
         </Row>
       </View>
     </KeyboardAvoidingView>
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
 
 export default function Labels() {
   return (
-    <Guard perm="labels" title="Labels">
+    <Guard perm="labels" title={t('Labels')}>
       <LabelsInner />
     </Guard>
   );

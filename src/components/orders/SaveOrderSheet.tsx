@@ -13,12 +13,13 @@ import { successFeedback, warningFeedback } from '@/state/feedback';
 import { addDays, dayKey, startOfDay } from '@/lib/dates';
 import { customerWord } from '@/lib/business';
 import { formatMoney } from '@/lib/money';
+import { t, tn } from '@/i18n';
 
 const DAY_CHOICES = [
-  { label: 'Today', days: 0 },
-  { label: 'Tomorrow', days: 1 },
-  { label: 'In 2 days', days: 2 },
-  { label: 'In a week', days: 7 },
+  { label: t('Today'), days: 0 },
+  { label: t('Tomorrow'), days: 1 },
+  { label: t('In 2 days'), days: 2 },
+  { label: t('In a week'), days: 7 },
 ];
 
 /**
@@ -72,10 +73,10 @@ export function SaveOrderSheet({ visible, onClose }: { visible: boolean; onClose
       successFeedback();
       clear();
       onClose();
-      toast.show(type === 'quote' ? 'Quotation saved' : 'Order booked', 'success', 'clipboard-check-outline');
+      toast.show(type === 'quote' ? t('Quotation saved') : t('Order booked'), 'success', 'clipboard-check-outline');
       router.push({ pathname: '/order/[id]', params: { id: String(id) } });
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Could not save', 'danger');
+      toast.show(e instanceof Error ? t(e.message) : t('Could not save'), 'danger');
     } finally {
       setSaving(false);
     }
@@ -86,11 +87,11 @@ export function SaveOrderSheet({ visible, onClose }: { visible: boolean; onClose
       <Sheet
         visible={visible && !picking}
         onClose={onClose}
-        title="Save for later"
-        subtitle={`${totals.lineCount} line${totals.lineCount === 1 ? '' : 's'} · ${formatMoney(totals.total, money)} · stock is not reduced yet`}
+        title={t('Save for later')}
+        subtitle={tn('{count} line · {money} · stock is not reduced yet', '{count} lines · {money} · stock is not reduced yet', totals.lineCount, { money: formatMoney(totals.total, money) })}
         footer={
           <ClayButton
-            label={type === 'quote' ? 'Save quotation' : 'Book order'}
+            label={type === 'quote' ? t('Save quotation') : t('Book order')}
             icon="clipboard-check-outline"
             variant={type === 'quote' ? 'teal' : 'primary'}
             onPress={save}
@@ -101,8 +102,8 @@ export function SaveOrderSheet({ visible, onClose }: { visible: boolean; onClose
       >
         <Segmented<OrderType>
           options={[
-            { value: 'order', label: 'Order to deliver', icon: 'truck-delivery-outline' },
-            { value: 'quote', label: 'Quotation', icon: 'file-document-edit-outline' },
+            { value: 'order', label: t('Order to deliver'), icon: 'truck-delivery-outline' },
+            { value: 'quote', label: t('Quotation'), icon: 'file-document-edit-outline' },
           ]}
           value={type}
           onChange={setType}
@@ -110,36 +111,36 @@ export function SaveOrderSheet({ visible, onClose }: { visible: boolean; onClose
         />
         <Text variant="caption" tone="muted">
           {type === 'order'
-            ? `Book what a ${word.toLowerCase()} wants now; deliver and bill it later from Orders.`
-            : 'A price offer you can share as PDF and turn into a sale if accepted.'}
+            ? t('Book what a {word} wants now; deliver and bill it later from Orders.', { word: t(word).toLowerCase() })
+            : t('A price offer you can share as PDF and turn into a sale if accepted.')}
         </Text>
 
-        <PressableScale onPress={() => setPicking(true)} pressedScale={0.98} haptic accessibilityLabel={`Choose ${word.toLowerCase()}`}>
+        <PressableScale onPress={() => setPicking(true)} pressedScale={0.98} haptic accessibilityLabel={t('Choose {word}', { word: t(word).toLowerCase() })}>
           <Row style={{ padding: space.md, borderRadius: 16, backgroundColor: colors.sunken }} gap={space.md}>
             {party ? <PartyAvatar name={party.name} id={party.id} size={38} /> : <Icon name="account-search-outline" size={26} color={colors.muted} />}
             <View style={{ flex: 1 }}>
-              <Text variant="bodyStrong">{party ? party.name : `Choose ${word.toLowerCase()}`}</Text>
+              <Text variant="bodyStrong">{party ? party.name : t('Choose {word}', { word: t(word).toLowerCase() })}</Text>
               <Text variant="caption" tone="muted">
-                {party ? 'Tap to change' : type === 'order' ? 'Needed for an order' : 'Optional for a quotation'}
+                {party ? t('Tap to change') : type === 'order' ? t('Needed for an order') : t('Optional for a quotation')}
               </Text>
             </View>
             <Icon name="chevron-right" color={colors.faint} />
           </Row>
         </PressableScale>
-        {!party && type === 'quote' ? <Field label="Quotation for (name)" value={name} onChangeText={setName} placeholder="e.g. Hotel Grand" /> : null}
+        {!party && type === 'quote' ? <Field label={t('Quotation for (name)')} value={name} onChangeText={setName} placeholder={t('e.g. Hotel Grand')} /> : null}
 
         <View style={{ gap: space.sm }}>
           <Text variant="label" tone="soft">
-            {type === 'quote' ? 'Valid for' : 'Deliver'}
+            {type === 'quote' ? t('Valid for') : t('Deliver')}
           </Text>
           <Row style={{ flexWrap: 'wrap' }}>
             {type === 'quote'
-              ? [3, 7, 15, 30].map((d) => <Chip key={d} label={`${d} days`} selected={days === d} onPress={() => setDays(d)} color={colors.teal} />)
+              ? [3, 7, 15, 30].map((d) => <Chip key={d} label={t('{d} days', { d })} selected={days === d} onPress={() => setDays(d)} color={colors.teal} />)
               : DAY_CHOICES.map((c) => <Chip key={c.label} label={c.label} selected={days === c.days} onPress={() => setDays(c.days)} />)}
-            {type === 'order' ? <Chip label="No date" selected={days == null} onPress={() => setDays(null)} /> : null}
+            {type === 'order' ? <Chip label={t('No date')} selected={days == null} onPress={() => setDays(null)} /> : null}
           </Row>
         </View>
-        <Field label="Note (optional)" value={note} onChangeText={setNote} placeholder="e.g. Deliver after 4 pm" />
+        <Field label={t('Note (optional)')} value={note} onChangeText={setNote} placeholder={t('e.g. Deliver after 4 pm')} />
       </Sheet>
       <PartyPicker
         visible={picking}
@@ -151,7 +152,7 @@ export function SaveOrderSheet({ visible, onClose }: { visible: boolean; onClose
         kind="customer"
         money={money}
         allowWalkIn={type === 'quote'}
-        title={`Choose ${word.toLowerCase()}`}
+        title={t('Choose {word}', { word: t(word).toLowerCase() })}
       />
     </>
   );

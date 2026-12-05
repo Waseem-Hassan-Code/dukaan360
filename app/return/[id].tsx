@@ -14,6 +14,7 @@ import { a4Html, returnDocument } from '@/lib/documentHtml';
 import { formatDateTime } from '@/lib/dates';
 import { formatMoney, formatQty } from '@/lib/money';
 import { PAYMENT_LABELS } from '@/lib/receiptHtml';
+import { t } from '@/i18n';
 
 export default function ReturnDetail() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
@@ -41,10 +42,10 @@ export default function ReturnDetail() {
       const billTo = party ? { name: party.name, phone: party.phone, address: party.address, area: party.area } : null;
       const { uri } = await Print.printToFileAsync({ html: a4Html(returnDocument(r, billTo), business, docExtras, money) });
       if (await Sharing.isAvailableAsync()) {
-        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `${sale ? 'Credit' : 'Debit'} note ${r.number}` });
+        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: sale ? t('Credit note {number}', { number: r.number }) : t('Debit note {number}', { number: r.number }) });
       }
     } catch {
-      toast.show('Could not create the PDF', 'danger');
+      toast.show(t('Could not create the PDF'), 'danger');
     } finally {
       setSharing(false);
     }
@@ -63,16 +64,16 @@ export default function ReturnDetail() {
 
   return (
     <ScrollScreen tabBar={false}>
-      <Header title={r?.number ?? 'Return'} subtitle={r ? `${sale ? 'Customer return' : 'Return to supplier'} · ${formatDateTime(r.createdAt, locale)}` : ' '} back />
+      <Header title={r?.number ?? t('Return')} subtitle={r ? `${sale ? t('Customer return') : t('Return to supplier')} · ${formatDateTime(r.createdAt, locale)}` : ' '} back />
       {fresh === '1' && r ? (
         <Animated.View entering={popIn()} style={styles.done}>
           <IconBlob name="check-bold" color={colors.white} soft={colors.plum} size={52} />
           <View style={{ flex: 1 }}>
-            <Text variant="subheading">Return saved</Text>
+            <Text variant="subheading">{t('Return saved')}</Text>
             <Text variant="caption" tone="muted">
               {r.refunded > 0
-                ? `${sale ? 'Give back' : 'Collect'} ${formatMoney(r.refunded, money)}${r.refundMethod ? ` (${PAYMENT_LABELS[r.refundMethod]})` : ''}.`
-                : 'Adjusted in the account.'}
+                ? `${sale ? t('Give back') : t('Collect')} ${formatMoney(r.refunded, money)}${r.refundMethod ? ` (${t(PAYMENT_LABELS[r.refundMethod])})` : ''}.`
+                : t('Adjusted in the account.')}
             </Text>
           </View>
         </Animated.View>
@@ -83,13 +84,13 @@ export default function ReturnDetail() {
             <Clay rounded="xl" style={{ gap: space.sm }}>
               <Row>
                 <Text variant="heading" style={{ flex: 1 }}>
-                  {r.partyName ?? 'Walk-in customer'}
+                  {r.partyName ?? t('Walk-in customer')}
                 </Text>
                 {r.reason ? <Badge label={r.reason} tone="plum" /> : null}
               </Row>
               {r.saleNumber || r.purchaseNumber ? (
                 <Text variant="caption" tone="muted">
-                  Against {r.saleNumber ?? r.purchaseNumber}
+                  {t('Against {saleNumber}', { saleNumber: r.saleNumber ?? r.purchaseNumber })}
                 </Text>
               ) : null}
               <Divider />
@@ -99,7 +100,7 @@ export default function ReturnDetail() {
                     <Text variant="label">{i.name}</Text>
                     <Text variant="caption" tone="muted">
                       {formatQty(i.qty)} {i.unit} × {formatMoney(i.unitPrice, money)}
-                      {sale ? (i.restock ? ' · restocked' : ' · damaged, not restocked') : ''}
+                      {sale ? (i.restock ? t(' · restocked') : t(' · damaged, not restocked')) : ''}
                     </Text>
                   </View>
                   <Text variant="label">{formatMoney(i.total, money)}</Text>
@@ -109,16 +110,16 @@ export default function ReturnDetail() {
           </Animated.View>
           <Animated.View entering={enterItem(1)}>
             <Clay rounded="xl" style={{ gap: 6 }}>
-              {line('Value returned', formatMoney(r.total, money), true)}
-              {r.refunded > 0 ? line(`${sale ? 'Refunded' : 'Received back'}${r.refundMethod ? ` (${PAYMENT_LABELS[r.refundMethod]})` : ''}`, formatMoney(r.refunded, money)) : null}
-              {r.partyId != null && onAccount > 0 ? line('Adjusted in account', formatMoney(onAccount, money)) : null}
+              {line(t('Value returned'), formatMoney(r.total, money), true)}
+              {r.refunded > 0 ? line(`${sale ? t('Refunded') : t('Received back')}${r.refundMethod ? ` (${t(PAYMENT_LABELS[r.refundMethod])})` : ''}`, formatMoney(r.refunded, money)) : null}
+              {r.partyId != null && onAccount > 0 ? line(t('Adjusted in account'), formatMoney(onAccount, money)) : null}
             </Clay>
           </Animated.View>
           <Animated.View entering={enterUp(120)} style={styles.actions}>
-            <ClayButton label={sale ? 'Credit note PDF' : 'Debit note PDF'} icon="share-variant-outline" variant="neutral" onPress={share} loading={sharing} style={{ flex: 1 }} full />
+            <ClayButton label={sale ? t('Credit note PDF') : t('Debit note PDF')} icon="share-variant-outline" variant="neutral" onPress={share} loading={sharing} style={{ flex: 1 }} full />
             {r.partyId != null ? (
               <ClayButton
-                label="Account"
+                label={t('Account')}
                 icon="book-account-outline"
                 variant="neutral"
                 onPress={() => router.push({ pathname: '/party/[id]', params: { id: String(r.partyId) } })}

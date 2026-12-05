@@ -18,6 +18,7 @@ import {
 import { useSettings } from './settings';
 import { defaultSaleKind } from '@/lib/business';
 import { asPack, baseOf } from '@/lib/packs';
+import { t } from '@/i18n';
 
 export type HeldSale = { id: string; savedAt: string; label: string; state: CartState };
 
@@ -109,7 +110,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const entry: HeldSale = {
         id: `${Date.now()}`,
         savedAt: new Date().toISOString(),
-        label: label?.trim() || cart.party?.name || cart.customerName.trim() || `Sale ${held.length + 1}`,
+        label: label?.trim() || cart.party?.name || cart.customerName.trim() || t('Sale {n}', { n: held.length + 1 }),
         state: cart,
       };
       const next = [entry, ...held];
@@ -130,7 +131,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         next.unshift({
           id: `${Date.now()}`,
           savedAt: new Date().toISOString(),
-          label: cart.party?.name || cart.customerName.trim() || `Sale ${next.length + 1}`,
+          label: cart.party?.name || cart.customerName.trim() || t('Sale {n}', { n: next.length + 1 }),
           state: cart,
         });
       }
@@ -148,7 +149,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           {
             id: `${Date.now()}`,
             savedAt: new Date().toISOString(),
-            label: cart.party?.name || cart.customerName.trim() || `Sale ${held.length + 1}`,
+            label: cart.party?.name || cart.customerName.trim() || t('Sale {n}', { n: held.length + 1 }),
             state: cart,
           },
           ...held,

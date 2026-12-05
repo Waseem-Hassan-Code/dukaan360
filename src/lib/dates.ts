@@ -1,3 +1,4 @@
+import { t } from '../i18n/core';
 /** Local midnight of the given date. */
 export function startOfDay(d: Date = new Date()): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -63,8 +64,8 @@ export function formatDateTime(iso: string, locale?: string): string {
 
 /** "Today", "Yesterday" or a date, for list section headers. */
 export function relativeDayLabel(key: string, locale?: string, now: Date = new Date()): string {
-  if (key === dayKey(now)) return 'Today';
-  if (key === dayKey(addDays(startOfDay(now), -1))) return 'Yesterday';
+  if (key === dayKey(now)) return t('Today');
+  if (key === dayKey(addDays(startOfDay(now), -1))) return t('Yesterday');
   const [y, m, d] = key.split('-').map(Number);
   const date = new Date(y, m - 1, d);
   return safeFormat(date, locale, { weekday: 'short', day: 'numeric', month: 'short' }, key);
@@ -77,8 +78,8 @@ export function weekdayShort(d: Date, locale?: string): string {
 
 export function greeting(now: Date = new Date()): string {
   const h = now.getHours();
-  if (h < 5) return 'Working late';
-  if (h < 12) return 'Good morning';
-  if (h < 17) return 'Good afternoon';
-  return 'Good evening';
+  if (h < 5) return t('Working late');
+  if (h < 12) return t('Good morning');
+  if (h < 17) return t('Good afternoon');
+  return t('Good evening');
 }

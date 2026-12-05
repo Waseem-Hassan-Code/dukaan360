@@ -13,6 +13,7 @@ import { useSettings } from '@/state/settings';
 import { dayKey } from '@/lib/dates';
 import { dayPlus } from '@/lib/expiry';
 import { formatMoney } from '@/lib/money';
+import { t } from '@/i18n';
 
 type Window = 'expired' | 7 | 30 | 90 | 'alert';
 
@@ -39,31 +40,31 @@ export default function ExpiryScreen() {
   const header = (
     <View style={{ gap: space.md }}>
       <View style={{ paddingHorizontal: space.lg, gap: space.md }}>
-        <Header title="Expiry alerts" subtitle="Sell these first, return them to the supplier, or write them off" back />
+        <Header title={t('Expiry alerts')} subtitle={t('Sell these first, return them to the supplier, or write them off')} back />
         {s ? (
           <Row style={{ alignItems: 'stretch' }}>
             <Clay rounded="lg" style={styles.tile}>
               <IconBlob name="calendar-remove" color={colors.danger} soft={colors.dangerSoft} size={38} />
               <Text variant="title">{s.expired}</Text>
               <Text variant="caption" tone="muted">
-                Expired · {formatMoney(s.expiredValue, money, { compact: true })} at cost
+                {t('Expired · {money} at cost', { money: formatMoney(s.expiredValue, money, { compact: true }) })}
               </Text>
             </Clay>
             <Clay rounded="lg" style={styles.tile}>
               <IconBlob name="calendar-clock" color={colors.warning} soft={colors.warningSoft} size={38} />
               <Text variant="title">{s.soon}</Text>
               <Text variant="caption" tone="muted">
-                In {alert} days · {formatMoney(s.soonValue, money, { compact: true })}
+                {t('In {alert} days · {money}', { alert, money: formatMoney(s.soonValue, money, { compact: true }) })}
               </Text>
             </Clay>
           </Row>
         ) : null}
       </View>
       <ChipRow>
-        <Chip label="Expired" selected={win === 'expired'} onPress={() => setWin('expired')} color={colors.danger} />
-        <Chip label="7 days" selected={win === 7} onPress={() => setWin(7)} />
-        <Chip label={`${alert} days`} selected={win === 'alert'} onPress={() => setWin('alert')} />
-        {alert !== 90 ? <Chip label="90 days" selected={win === 90} onPress={() => setWin(90)} /> : null}
+        <Chip label={t('Expired')} selected={win === 'expired'} onPress={() => setWin('expired')} color={colors.danger} />
+        <Chip label={t('7 days')} selected={win === 7} onPress={() => setWin(7)} />
+        <Chip label={t('{alert} days', { alert })} selected={win === 'alert'} onPress={() => setWin('alert')} />
+        {alert !== 90 ? <Chip label={t('90 days')} selected={win === 90} onPress={() => setWin(90)} /> : null}
       </ChipRow>
     </View>
   );
@@ -83,7 +84,7 @@ export default function ExpiryScreen() {
               <BatchRow batch={item} unit={item.unit ?? ''} showProduct onPress={() => setOpen(item)} />
               <Row gap={6}>
                 <ClayButton
-                  label="Product"
+                  label={t('Product')}
                   icon="package-variant"
                   variant="ghost"
                   size="sm"
@@ -91,7 +92,7 @@ export default function ExpiryScreen() {
                 />
                 {item.purchaseId ? (
                   <ClayButton
-                    label="Return to supplier"
+                    label={t('Return to supplier')}
                     icon="keyboard-return"
                     variant="ghost"
                     size="sm"
@@ -106,8 +107,8 @@ export default function ExpiryScreen() {
           data ? (
             <EmptyState
               icon="calendar-check-outline"
-              title={win === 'expired' ? 'Nothing has expired' : 'Nothing expiring in this window'}
-              message="Turn on “Batches & expiry dates” for a product, then enter the expiry when you record a purchase."
+              title={win === 'expired' ? t('Nothing has expired') : t('Nothing expiring in this window')}
+              message={t('Turn on “Batches & expiry dates” for a product, then enter the expiry when you record a purchase.')}
             />
           ) : null
         }

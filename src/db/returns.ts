@@ -3,6 +3,7 @@ import { moveStock } from './stock';
 import type { Db, PaymentMethod, ReturnDoc, ReturnItem, ReturnSide, ReturnWithItems, SqlValue } from './types';
 import { nowIso } from '../lib/dates';
 import { multiply, roundQty, type Money } from '../lib/money';
+import { t as tr } from '../i18n/core';
 
 /** A line on a bill, with how much of it can still be returned. */
 export type ReturnableLine = {
@@ -180,9 +181,9 @@ export async function completeReturn(db: Db, input: CompleteReturnInput): Promis
     if (source) {
       for (const l of t.lines) {
         const src = source.find((s) => s.sourceItemId === l.sourceItemId);
-        if (!src) throw new Error(`${l.name} is not on this bill`);
+        if (!src) throw new Error(tr('{name} is not on this bill', { name: l.name }));
         if (l.qty > roundQty(src.qty - src.returned) + 1e-9) {
-          throw new Error(`Only ${roundQty(src.qty - src.returned)} ${src.unit} of ${src.name} can be returned`);
+          throw new Error(tr('Only {qty} {unit} of {name} can be returned', { qty: roundQty(src.qty - src.returned), unit: src.unit, name: src.name }));
         }
       }
     }

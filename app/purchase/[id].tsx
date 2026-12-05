@@ -16,6 +16,7 @@ import { formatMoney, formatQty } from '@/lib/money';
 import { PAYMENT_LABELS } from '@/lib/receiptHtml';
 import { queueLabels } from '@/state/labelQueue';
 import { purchaseHtml } from '@/lib/statementHtml';
+import { t } from '@/i18n';
 
 export default function PurchaseDetail() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
@@ -34,7 +35,7 @@ export default function PurchaseDetail() {
         await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `Purchase ${p.number}` });
       }
     } catch {
-      toast.show('Could not create the PDF', 'danger');
+      toast.show(t('Could not create the PDF'), 'danger');
     } finally {
       setSharing(false);
     }
@@ -53,14 +54,14 @@ export default function PurchaseDetail() {
 
   return (
     <ScrollScreen tabBar={false}>
-      <Header title={p ? p.number : 'Purchase'} subtitle={p ? formatDateTime(p.createdAt, locale) : ' '} back />
+      <Header title={p ? p.number : t('Purchase')} subtitle={p ? formatDateTime(p.createdAt, locale) : ' '} back />
       {fresh === '1' && p ? (
         <Animated.View entering={popIn()} style={styles.done}>
           <IconBlob name="check-bold" color={colors.white} soft={colors.teal} size={52} />
           <View style={{ flex: 1 }}>
-            <Text variant="subheading">Stock received</Text>
+            <Text variant="subheading">{t('Stock received')}</Text>
             <Text variant="caption" tone="muted">
-              {formatQty(p.itemCount)} items added to stock. Costs updated.
+              {t('{qty} items added to stock. Costs updated.', { qty: formatQty(p.itemCount) })}
             </Text>
           </View>
         </Animated.View>
@@ -74,13 +75,13 @@ export default function PurchaseDetail() {
                   {p.partyName}
                 </Text>
                 <Badge
-                  label={status === 'paid' ? 'Paid' : status === 'partial' ? 'Part paid' : 'On credit'}
+                  label={status === 'paid' ? t('Paid') : status === 'partial' ? t('Part paid') : t('On credit')}
                   tone={status === 'paid' ? 'success' : status === 'partial' ? 'warning' : 'danger'}
                 />
               </Row>
               {p.supplierRef ? (
                 <Text variant="caption" tone="muted">
-                  Supplier bill {p.supplierRef}
+                  {t('Supplier bill {supplierRef}', { supplierRef: p.supplierRef })}
                 </Text>
               ) : null}
               <Divider />
@@ -90,11 +91,11 @@ export default function PurchaseDetail() {
                     <Text variant="label">{i.name}</Text>
                     <Text variant="caption" tone="muted">
                       {formatQty(i.qty)} {i.unit} × {formatMoney(i.unitCost, money)}
-                      {i.factor > 1 ? ` · ${formatQty(i.qty * i.factor)} pcs` : ''}
+                      {i.factor > 1 ? t(' · {qty} pcs', { qty: formatQty(i.qty * i.factor) }) : ''}
                     </Text>
                     {i.batchNo || i.expiryDate ? (
                       <Text variant="caption" tone="soft">
-                        {[i.batchNo ? `Batch ${i.batchNo}` : null, i.expiryDate ? `Expiry ${formatDay(i.expiryDate, locale)}` : null]
+                        {[i.batchNo ? t('Batch {batchNo}', { batchNo: i.batchNo }) : null, i.expiryDate ? t('Expiry {day}', { day: formatDay(i.expiryDate, locale) }) : null]
                           .filter(Boolean)
                           .join(' · ')}
                       </Text>
@@ -107,17 +108,17 @@ export default function PurchaseDetail() {
           </Animated.View>
           <Animated.View entering={enterItem(1)}>
             <Clay rounded="xl" style={{ gap: 6 }}>
-              {line('Subtotal', formatMoney(p.subtotal, money))}
-              {p.discount > 0 ? line('Discount', `−${formatMoney(p.discount, money)}`) : null}
-              {line('Bill total', formatMoney(p.total, money), true)}
+              {line(t('Subtotal'), formatMoney(p.subtotal, money))}
+              {p.discount > 0 ? line(t('Discount'), `−${formatMoney(p.discount, money)}`) : null}
+              {line(t('Bill total'), formatMoney(p.total, money), true)}
               {line(
-                p.previousBalance < 0 ? 'Previous balance (you owed)' : 'Previous balance',
+                p.previousBalance < 0 ? t('Previous balance (you owed)') : t('Previous balance'),
                 formatMoney(Math.abs(p.previousBalance), money),
               )}
-              {line(`Paid now${p.paid > 0 ? ` (${PAYMENT_LABELS[p.paymentMethod]})` : ''}`, formatMoney(p.paid, money))}
+              {line(p.paid > 0 ? t('Paid now ({method})', { method: t(PAYMENT_LABELS[p.paymentMethod]) }) : t('Paid now'), formatMoney(p.paid, money))}
               <Divider />
               {line(
-                p.balanceAfter < 0 ? 'You owe after this' : p.balanceAfter > 0 ? 'They owe you after this' : 'Settled',
+                p.balanceAfter < 0 ? t('You owe after this') : p.balanceAfter > 0 ? t('They owe you after this') : t('Settled'),
                 formatMoney(Math.abs(p.balanceAfter), money),
                 true,
                 p.balanceAfter < 0 ? colors.danger : colors.success,
@@ -126,7 +127,7 @@ export default function PurchaseDetail() {
           </Animated.View>
           <Row style={{ flexWrap: 'wrap', justifyContent: 'center' }}>
             <ClayButton
-              label="Print labels"
+              label={t('Print labels')}
               icon="tag-multiple-outline"
               variant="ghost"
               onPress={() => {
@@ -137,23 +138,23 @@ export default function PurchaseDetail() {
                       productId: i.productId as number,
                       packId: i.packId,
                       copies: Math.ceil(i.qty),
-                      extra: i.expiryDate ? `EXP ${monthYear(i.expiryDate)}` : null,
+                      extra: i.expiryDate ? t('EXP {monthYear}', { monthYear: monthYear(i.expiryDate) }) : null,
                     })),
                 );
                 router.push('/labels');
               }}
             />
             <ClayButton
-              label="Return goods to supplier"
+              label={t('Return goods to supplier')}
               icon="keyboard-return"
               variant="ghost"
               onPress={() => router.push({ pathname: '/return/new', params: { purchaseId: String(p.id) } })}
             />
           </Row>
           <Animated.View entering={enterUp(150)} style={styles.actions}>
-            <ClayButton label="Share PDF" icon="share-variant-outline" variant="neutral" onPress={share} loading={sharing} style={{ flex: 1 }} full />
+            <ClayButton label={t('Share PDF')} icon="share-variant-outline" variant="neutral" onPress={share} loading={sharing} style={{ flex: 1 }} full />
             <ClayButton
-              label="Supplier account"
+              label={t('Supplier account')}
               icon="book-account-outline"
               variant="teal"
               onPress={() => router.push({ pathname: '/party/[id]', params: { id: String(p.partyId) } })}

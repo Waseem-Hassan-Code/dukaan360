@@ -202,8 +202,32 @@ module.exports = config;
   Purchase history and Other financial info, Personal info → Name and Phone number of the shop's own customers
   (all "app functionality", only when the user backs up); not shared with third parties; no ads; no analytics.
 
+## Phase 7 (dark mode and Urdu)
+
+- **Dark mode**: Settings → Appearance & language → Same as phone, Light or Dark. Dark clay is warm charcoal,
+  not grey, so terracotta and teal keep their warmth; highlights become a faint glow and shadows go near-black.
+  Barcodes and printouts always stay dark on white so scanners and printers read them.
+- **Urdu (اردو)** with a right-to-left layout: every screen, dialog, toast and error is translated, icons that
+  point back or forward are mirrored, and sliding pieces (tab bar, switches, segmented controls) move the right way.
+  Urdu uses the phone's Urdu font with taller lines; numbers stay in Nunito. Product and customer names stay as typed.
+  The onboarding welcome screen has an English | اردو switch.
+- **Urdu receipts, invoices, statements, reports and shift reports**: `dir="rtl"`, an Urdu font, and numbers and
+  codes kept whole (`<bdi>`). Settings → Appearance & language → Receipts and printouts: same as the app, always
+  English or always Urdu (applies at once, no restart).
+- Changing theme or language **restarts the app for a second** (styles are built once for speed, and React Native
+  only flips to right-to-left on a restart). Data, cart and sign-in are untouched. In "Same as phone" mode, if the
+  phone switches dark mode while the app is open, it offers the restart.
+- How translation works: English text is the key (`t('Sale saved')`, `tn('{count} item', '{count} items', n)`),
+  so a missing translation shows English, never a key name. Dictionary: `src/i18n/ur/part1.ts` to `part7.ts`.
+  `npx tsx scripts/i18n-keys.ts` lists any text without Urdu (`--unused` lists stale entries); a test fails if any
+  is missing or a `{placeholder}` doesn't match.
+- **Before release, have a native Urdu speaker read the translation** (run the app in Urdu, and read the
+  `ur/part*.ts` files). They are written in everyday shop Urdu (بل، کھاتہ، ادھار، اسٹاک).
+- Right-to-left in **Expo Go**: Expo Go remembers the direction for itself, so other projects you open in Expo Go
+  will also be right-to-left until you switch Dukaan360 back to English. A development build doesn't have this.
+- Also fixed: on A4 invoices the number column headings now line up with their figures.
+
 ## Next phases
 
-7. Bluetooth thermal printers (needs a development build), Urdu and other languages with right-to-left layout,
-   dark mode, Google sign-in.
-8. Sync across devices and Play Store release.
+8. Development build: Bluetooth thermal printers (ESC/POS), cash drawer kick, Google sign-in.
+9. Sync across devices and Play Store release.

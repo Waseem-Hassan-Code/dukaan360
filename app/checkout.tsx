@@ -34,6 +34,7 @@ import { balanceAfterSale, overCreditLimit, quickPayments } from '@/lib/credit';
 import { customerWord } from '@/lib/business';
 import { formatMoney, moneyToInput, parseMoney } from '@/lib/money';
 import { quickCashOptions } from '@/lib/quickCash';
+import { t, tn } from '@/i18n';
 
 export default function Checkout() {
   const db = useDb();
@@ -105,7 +106,7 @@ export default function Checkout() {
       router.replace({ pathname: '/receipt/[id]', params: { id: String(id), fresh: '1' } });
     } catch (e) {
       errorFeedback();
-      setError(e instanceof Error ? e.message : 'Could not save the sale');
+      setError(e instanceof Error ? t(e.message) : t('Could not save the sale'));
       setBusy(false);
     }
   };
@@ -114,20 +115,20 @@ export default function Checkout() {
     if (totals.lines.length === 0) return router.back();
     if (short) {
       shakeIt();
-      setError(cash ? 'Cash received is less than the total. To leave a balance, choose a customer account.' : 'Enter the cash received');
+      setError(cash ? t('Cash received is less than the total. To leave a balance, choose a customer account.') : t('Enter the cash received'));
       return;
     }
     if (party && received.trim() && parseMoney(received) == null) {
       shakeIt();
-      setError('Enter a valid amount');
+      setError(t('Enter a valid amount'));
       return;
     }
     if (overLimit && party?.creditLimit != null) {
       confirm({
-        title: 'Over the credit limit',
-        message: `${party.name} will owe ${formatMoney(after, money)}, above their limit of ${formatMoney(party.creditLimit, money)}.`,
-        confirmLabel: 'Sell anyway',
-        cancelLabel: 'Go back',
+        title: t('Over the credit limit'),
+        message: t('{name} will owe {money}, above their limit of {money2}.', { name: party.name, money: formatMoney(after, money), money2: formatMoney(party.creditLimit, money) }),
+        confirmLabel: t('Sell anyway'),
+        cancelLabel: t('Go back'),
         tone: 'warning',
         icon: 'account-alert-outline',
       }).then((ok) => {
@@ -147,18 +148,18 @@ export default function Checkout() {
         showsVerticalScrollIndicator={false}
       >
         <Row>
-          <IconButton icon="chevron-down" accessibilityLabel="Back to cart" onPress={() => router.back()} />
+          <IconButton icon="chevron-down" accessibilityLabel={t('Back to cart')} onPress={() => router.back()} />
           <Text variant="title" style={{ flex: 1 }}>
-            Checkout
+            {t('Checkout')}
           </Text>
           {cart.orderRef ? <Badge label={cart.orderRef.number} tone="plum" icon="clipboard-check-outline" /> : null}
-          {cart.kind === 'wholesale' ? <Badge label="Wholesale" tone="teal" icon="truck-outline" /> : null}
+          {cart.kind === 'wholesale' ? <Badge label={t('Wholesale')} tone="teal" icon="truck-outline" /> : null}
         </Row>
 
         <Animated.View entering={enterUp()}>
           <ClayTint color={accent} rounded="xl" style={styles.hero}>
             <Text variant="label" color="rgba(255,255,255,0.85)">
-              {party ? 'This bill' : 'Amount due'}
+              {party ? t('This bill') : t('Amount due')}
             </Text>
             <AnimatedNumber
               value={total}
@@ -169,14 +170,14 @@ export default function Checkout() {
               adjustsFontSizeToFit
             />
             <Text variant="caption" color="rgba(255,255,255,0.8)">
-              {totals.lineCount} line{totals.lineCount === 1 ? '' : 's'}
+              {tn('{count} line', '{count} lines', totals.lineCount)}
             </Text>
           </ClayTint>
         </Animated.View>
 
         {/* Who is buying */}
         <Animated.View entering={enterItem(1)}>
-          <PressableScale onPress={() => setPicking(true)} pressedScale={0.98} haptic accessibilityLabel={`Choose ${word.toLowerCase()}`}>
+          <PressableScale onPress={() => setPicking(true)} pressedScale={0.98} haptic accessibilityLabel={t('Choose {word}', { word: t(word).toLowerCase() })}>
             <Clay rounded="xl">
               {party ? (
                 <Row gap={space.md}>
@@ -184,7 +185,7 @@ export default function Checkout() {
                   <View style={{ flex: 1 }}>
                     <Text variant="bodyStrong">{party.name}</Text>
                     <Text variant="caption" tone="muted">
-                      On account · tap to change
+                      {t('On account · tap to change')}
                     </Text>
                   </View>
                   <BalanceText balance={prev} money={money} />
@@ -195,9 +196,9 @@ export default function Checkout() {
                     <Icon name="walk" size={22} color={colors.inkSoft} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text variant="bodyStrong">Walk-in {word.toLowerCase()}</Text>
+                    <Text variant="bodyStrong">{t('Walk-in {word}', { word: t(word).toLowerCase() })}</Text>
                     <Text variant="caption" tone="muted">
-                      Choose an account to sell on credit or take part payment
+                      {t('Choose an account to sell on credit or take part payment')}
                     </Text>
                   </View>
                   <Icon name="chevron-right" color={colors.faint} />
@@ -209,23 +210,23 @@ export default function Checkout() {
 
         <Animated.View entering={enterItem(2)}>
           <Clay rounded="xl" style={{ gap: 4 }}>
-            <TotalsBlock totals={totals} money={money} taxLabel={settings.taxLabel} />
+            <TotalsBlock totals={totals} money={money} taxLabel={t(settings.taxLabel)} />
             {party ? (
               <>
                 <Divider />
-                <SumLine label="Bill total" value={formatMoney(total, money)} />
+                <SumLine label={t('Bill total')} value={formatMoney(total, money)} />
                 <SumLine
-                  label={prev >= 0 ? 'Previous balance' : 'Advance with you'}
+                  label={prev >= 0 ? t('Previous balance') : t('Advance with you')}
                   value={`${prev < 0 ? '−' : ''}${formatMoney(Math.abs(prev), money)}`}
                 />
-                <SumLine label="Total due" value={formatMoney(Math.max(0, prev + total), money)} strong />
+                <SumLine label={t('Total due')} value={formatMoney(Math.max(0, prev + total), money)} strong />
               </>
             ) : null}
           </Clay>
         </Animated.View>
 
         <Animated.View entering={enterItem(3)} style={{ gap: space.sm }}>
-          <Text variant="subheading">Payment method</Text>
+          <Text variant="subheading">{t('Payment method')}</Text>
           <PaymentMethodPicker
             value={method}
             onChange={(m) => {
@@ -239,14 +240,14 @@ export default function Checkout() {
         {party ? (
           <Animated.View entering={FadeIn.duration(200)} style={[{ gap: space.md }, shakeStyle]}>
             <Field
-              label="Received now"
+              label={t('Received now')}
               value={received}
-              onChangeText={(t) => {
-                setReceived(t);
+              onChangeText={(text) => {
+                setReceived(text);
                 setError(null);
               }}
               keyboardType="decimal-pad"
-              placeholder="0 (all on credit)"
+              placeholder={t('0 (all on credit)')}
               prefix={settings.currency}
               variant="heading"
               style={{ fontSize: 22 }}
@@ -256,7 +257,7 @@ export default function Checkout() {
               {quickPayments(total, prev, 'sale').map((q) => (
                 <ClayButton
                   key={q.label}
-                  label={q.amount > 0 ? `${q.label} · ${formatMoney(q.amount, money, { compact: true })}` : q.label}
+                  label={q.amount > 0 ? `${t(q.label)} · ${formatMoney(q.amount, money, { compact: true })}` : t(q.label)}
                   size="sm"
                   variant="neutral"
                   onPress={() => {
@@ -269,11 +270,11 @@ export default function Checkout() {
             <Clay rounded="lg" color={after > 0 ? 'rgba(210, 71, 63, 0.10)' : 'rgba(62, 158, 104, 0.12)'} style={styles.change}>
               <View style={{ flex: 1 }}>
                 <Text variant="bodyStrong" tone={after > 0 ? 'danger' : 'success'}>
-                  {after > 0 ? 'Remaining on account' : after < 0 ? 'Advance (you owe them)' : 'Fully settled'}
+                  {after > 0 ? t('Remaining on account') : after < 0 ? t('Advance (you owe them)') : t('Fully settled')}
                 </Text>
                 {overLimit && party.creditLimit != null ? (
                   <Text variant="caption" tone="danger">
-                    Over the credit limit of {formatMoney(party.creditLimit, money)}
+                    {t('Over the credit limit of {money}', { money: formatMoney(party.creditLimit, money) })}
                   </Text>
                 ) : null}
               </View>
@@ -289,10 +290,10 @@ export default function Checkout() {
         ) : method === 'cash' ? (
           <Animated.View entering={FadeIn.duration(200)} style={[{ gap: space.md }, shakeStyle]}>
             <Field
-              label="Cash received"
+              label={t('Cash received')}
               value={cash}
-              onChangeText={(t) => {
-                setCash(t);
+              onChangeText={(text) => {
+                setCash(text);
                 setError(null);
               }}
               keyboardType="decimal-pad"
@@ -306,7 +307,7 @@ export default function Checkout() {
               {quick.map((v, i) => (
                 <ClayButton
                   key={v}
-                  label={i === 0 ? 'Exact' : formatMoney(v, money)}
+                  label={i === 0 ? t('Exact') : formatMoney(v, money)}
                   size="sm"
                   variant="neutral"
                   onPress={() => {
@@ -318,7 +319,7 @@ export default function Checkout() {
             </View>
             <Clay rounded="lg" color={short ? 'rgba(210, 71, 63, 0.10)' : 'rgba(62, 158, 104, 0.12)'} style={styles.change}>
               <Text variant="bodyStrong" tone={short ? 'danger' : 'success'}>
-                {short ? 'Still to pay' : 'Change to give'}
+                {short ? t('Still to pay') : t('Change to give')}
               </Text>
               <AnimatedNumber
                 value={short ? total - paidWalkIn : change}
@@ -331,20 +332,20 @@ export default function Checkout() {
           </Animated.View>
         ) : null}
 
-        <PressableScale onPress={() => setMore((m) => !m)} pressedScale={0.98} accessibilityLabel="Name and note">
+        <PressableScale onPress={() => setMore((m) => !m)} pressedScale={0.98} accessibilityLabel={t('Name and note')}>
           <Row>
             <Icon name={more ? 'chevron-down' : 'chevron-right'} color={colors.muted} />
             <Text variant="label" tone="muted">
-              {party ? 'Note (optional)' : 'Customer name and note (optional)'}
+              {party ? t('Note (optional)') : t('Customer name and note (optional)')}
             </Text>
           </Row>
         </PressableScale>
         {more ? (
           <Animated.View entering={enterUp()} style={{ gap: space.md }}>
             {!party ? (
-              <Field label="Customer" value={cart.customerName} onChangeText={setCustomer} icon="account-outline" placeholder="Walk-in customer" />
+              <Field label={t('Customer')} value={cart.customerName} onChangeText={setCustomer} icon="account-outline" placeholder={t('Walk-in customer')} />
             ) : null}
-            <Field label="Note" value={cart.note} onChangeText={setNote} placeholder="Shown on the receipt" />
+            <Field label={t('Note')} value={cart.note} onChangeText={setNote} placeholder={t('Shown on the receipt')} />
           </Animated.View>
         ) : null}
 
@@ -355,7 +356,7 @@ export default function Checkout() {
         ) : null}
 
         <ClayButton
-          label={busy ? 'Saving…' : party && receivedValue === 0 ? 'Sell on credit' : 'Complete sale'}
+          label={busy ? t('Saving…') : party && receivedValue === 0 ? t('Sell on credit') : t('Complete sale')}
           icon="check-circle-outline"
           size="lg"
           variant={cart.kind === 'wholesale' ? 'teal' : 'success'}
@@ -377,7 +378,7 @@ export default function Checkout() {
         kind="customer"
         money={money}
         allowWalkIn
-        title={`Choose ${word.toLowerCase()}`}
+        title={t('Choose {word}', { word: t(word).toLowerCase() })}
       />
     </KeyboardAvoidingView>
   );

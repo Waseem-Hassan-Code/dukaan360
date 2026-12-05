@@ -8,7 +8,7 @@ import { useFonts } from 'expo-font';
 import { SQLiteProvider, type SQLiteDatabase } from 'expo-sqlite';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { colors, FONT_ASSETS } from '@/theme';
+import { colors, FONT_ASSETS, isDark } from '@/theme';
 import { migrate } from '@/db/schema';
 import type { Db } from '@/db/types';
 import { SettingsProvider } from '@/state/settings';
@@ -17,6 +17,7 @@ import { DialogProvider, ToastProvider } from '@/components/ui';
 import { AccountProvider } from '@/state/account';
 import { StaffProvider } from '@/state/staff';
 import { StaffOverlays } from '@/components/staff/StaffOverlays';
+import { DisplayWatcher } from '@/components/DisplayWatcher';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -48,7 +49,7 @@ export default function RootLayout() {
                 <DialogProvider>
                 <AccountProvider>
                 <StaffProvider>
-                <StatusBar style="dark" />
+                <StatusBar style={isDark ? 'light' : 'dark'} />
                 {/* Platform-native transitions: iOS slide, Android Material. */}
                 <Stack
                   screenOptions={{
@@ -65,8 +66,10 @@ export default function RootLayout() {
                   <Stack.Screen name="product/[id]" />
                   <Stack.Screen name="categories" />
                   <Stack.Screen name="currency" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+                  <Stack.Screen name="display" />
                 </Stack>
                 <StaffOverlays />
+                <DisplayWatcher />
                 </StaffProvider>
                 </AccountProvider>
                 </DialogProvider>

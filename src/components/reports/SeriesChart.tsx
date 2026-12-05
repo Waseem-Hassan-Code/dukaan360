@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { colors, DURATION, EASING, space } from '@/theme';
+import { colors, DURATION, EASING, space, hl } from '@/theme';
 import { Row, Text } from '@/components/ui';
 import { formatMoney, type MoneyFormat } from '@/lib/money';
 import type { SeriesPoint } from '@/db/reports';
+import { t } from '@/i18n';
 
 const H = 130;
 
@@ -22,7 +23,7 @@ function Bar({ value, max, index, color, soft }: { value: number; max: number; i
         {
           backgroundColor: soft ? colors.primarySoft : color,
           boxShadow: soft
-            ? 'inset -1px -2px 4px rgba(194, 78, 36, 0.12), inset 1px 2px 3px rgba(255, 255, 255, 0.8)'
+            ? `inset -1px -2px 4px rgba(194, 78, 36, 0.12), inset 1px 2px 3px ${hl(0.8)}`
             : 'inset -1px -3px 5px rgba(120, 40, 10, 0.22), inset 1px 2px 4px rgba(255, 255, 255, 0.35)',
         },
         style,
@@ -39,14 +40,14 @@ export function SeriesChart({ series, money, unit }: { series: SeriesPoint[]; mo
   return (
     <View style={{ gap: space.sm }}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <Text variant="bodyStrong">{unit === 'day' ? 'Sales by day' : 'Sales by month'}</Text>
+        <Text variant="bodyStrong">{unit === 'day' ? t('Sales by day') : t('Sales by month')}</Text>
         {best && best.revenue > 0 ? (
           <Text variant="caption" tone="muted">
-            Best: {best.label} · {formatMoney(best.revenue, money, { compact: true })}
+            {t('Best: {label} · {money}', { label: best.label, money: formatMoney(best.revenue, money, { compact: true }) })}
           </Text>
         ) : null}
       </Row>
-      <View style={styles.chart} accessibilityRole="image" accessibilityLabel={`${unit === 'day' ? 'Daily' : 'Monthly'} sales chart`}>
+      <View style={styles.chart} accessibilityRole="image" accessibilityLabel={unit === 'day' ? t('Daily sales chart') : t('Monthly sales chart')}>
         {series.map((p, i) => (
           <View key={p.key} style={styles.col}>
             <View style={{ height: H, justifyContent: 'flex-end', alignItems: 'center' }}>
@@ -69,13 +70,13 @@ export function SeriesChart({ series, money, unit }: { series: SeriesPoint[]; mo
         <Row gap={6}>
           <View style={[styles.key, { backgroundColor: colors.primarySoft }]} />
           <Text variant="caption" tone="muted">
-            Sales
+            {t('Sales')}
           </Text>
         </Row>
         <Row gap={6}>
           <View style={[styles.key, { backgroundColor: colors.primary }]} />
           <Text variant="caption" tone="muted">
-            Profit
+            {t('Profit')}
           </Text>
         </Row>
       </Row>

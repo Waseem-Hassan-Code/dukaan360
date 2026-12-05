@@ -1,12 +1,13 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { alpha, colors, radius, shadows, space, SPRING } from '@/theme';
+import { alpha, colors, radius, shadows, space, SPRING, wellShadow } from '@/theme';
 import { Icon, PressableScale, Text } from '@/components/ui';
 import { formatMoney, formatQty, type MoneyFormat } from '@/lib/money';
 import { priceFor, type SaleKind } from '@/lib/cart';
 import { toCartProduct, type Product, type ProductPack } from '@/db/types';
 import { formatPackQty } from '@/lib/packs';
+import { t } from '@/i18n';
 
 function initials(name: string): string {
   const words = name
@@ -46,7 +47,7 @@ export const ProductTile = memo(function ProductTile({
     <PressableScale
       style={styles.wrap}
       pressedScale={0.94}
-      accessibilityLabel={`${product.name}, ${formatMoney(price, money)}${out ? ', out of stock' : ''}`}
+      accessibilityLabel={`${product.name}, ${formatMoney(price, money)}${out ? t(', out of stock') : ''}`}
       onPress={() => {
         pop.value = withSequence(withTiming(1.25, { duration: 90 }), withSpring(1, SPRING.pop));
         onAdd(product);
@@ -79,14 +80,14 @@ export const ProductTile = memo(function ProductTile({
         </View>
         {product.trackStock ? (
           <Text variant="caption" tone={out ? 'danger' : low ? 'warning' : 'muted'} numberOfLines={1}>
-            {out ? 'Out of stock' : `${formatPackQty(product.stockQty, product.unit, product.packs, formatQty)} left`}
+            {out ? t('Out of stock') : t('{packQty} left', { packQty: formatPackQty(product.stockQty, product.unit, product.packs, formatQty) })}
           </Text>
         ) : null}
         {bigPack && onAddPack ? (
           <PressableScale
             pressedScale={0.9}
             haptic
-            accessibilityLabel={`Add one ${bigPack.name} of ${product.name}`}
+            accessibilityLabel={t('Add one {name} of {name2}', { name: bigPack.name, name2: product.name })}
             onPress={() => {
               pop.value = withSequence(withTiming(1.25, { duration: 90 }), withSpring(1, SPRING.pop));
               onAddPack(product, bigPack);
@@ -125,7 +126,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: 'inset -2px -3px 6px rgba(120, 92, 70, 0.08), inset 2px 2px 5px rgba(255, 255, 255, 0.8)',
+    boxShadow: wellShadow(0.08, 0.8),
   },
   qty: { minWidth: 26, height: 26, borderRadius: 13, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   name: { minHeight: 36 },

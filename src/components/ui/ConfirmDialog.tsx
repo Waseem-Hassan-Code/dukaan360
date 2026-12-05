@@ -6,6 +6,7 @@ import { warningFeedback } from '@/state/feedback';
 import { ClayButton } from './ClayButton';
 import { IconBlob, Sheen, type IconName } from './Clay';
 import { Text } from './Text';
+import { t } from '@/i18n';
 
 export type DialogTone = 'danger' | 'warning' | 'primary' | 'success' | 'info';
 
@@ -73,7 +74,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   );
   const notify = useCallback(
     async (o: Omit<ConfirmOptions, 'cancelLabel' | 'requireText'>) => {
-      await confirm({ confirmLabel: 'OK', tone: 'info', ...o, cancelLabel: null });
+      await confirm({ confirmLabel: t('OK'), tone: 'info', ...o, cancelLabel: null });
     },
     [confirm],
   );
@@ -126,8 +127,8 @@ function DialogView({ dialog, onSettle }: { dialog: Pending | null; onSettle: (o
   const tone = TONES[dialog.tone ?? 'primary'];
   const needsText = !!dialog.requireText;
   const canConfirm = !needsText || typed.trim().toUpperCase() === dialog.requireText?.toUpperCase();
-  const cancelLabel = dialog.cancelLabel === undefined ? 'Cancel' : dialog.cancelLabel;
-  const confirmLabel = dialog.confirmLabel ?? 'OK';
+  const cancelLabel = dialog.cancelLabel === undefined ? t('Cancel') : dialog.cancelLabel;
+  const confirmLabel = dialog.confirmLabel ?? t('OK');
   // Long labels stack; short ones sit side by side.
   const stacked = width < 360 || (cancelLabel ?? '').length + confirmLabel.length > 24;
 
@@ -138,7 +139,7 @@ function DialogView({ dialog, onSettle }: { dialog: Pending | null; onSettle: (o
           <Pressable
             style={StyleSheet.absoluteFill}
             onPress={() => close(false)}
-            accessibilityLabel={cancelLabel ?? 'Close'}
+            accessibilityLabel={cancelLabel ?? t('Close')}
             accessibilityRole="button"
           />
         </Animated.View>
@@ -175,7 +176,7 @@ function DialogView({ dialog, onSettle }: { dialog: Pending | null; onSettle: (o
           {needsText ? (
             <View style={{ gap: 6 }}>
               <Text variant="caption" tone="muted">
-                Type {dialog.requireText} to confirm
+                {t('Type {requireText} to confirm', { requireText: dialog.requireText })}
               </Text>
               <TextInput
                 value={typed}
@@ -185,7 +186,7 @@ function DialogView({ dialog, onSettle }: { dialog: Pending | null; onSettle: (o
                 placeholder={dialog.requireText}
                 placeholderTextColor={colors.faint}
                 style={styles.input}
-                accessibilityLabel={`Type ${dialog.requireText} to confirm`}
+                accessibilityLabel={t('Type {requireText} to confirm', { requireText: dialog.requireText })}
               />
             </View>
           ) : null}
