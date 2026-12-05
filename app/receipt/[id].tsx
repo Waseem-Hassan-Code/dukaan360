@@ -224,6 +224,7 @@ export default function Receipt() {
               </Row>
               <Text variant="caption" tone="muted">
                 {formatDateTime(sale.createdAt, locale)} · {PAYMENT_LABELS[sale.paymentMethod]}
+                {sale.staffName ? ` · ${sale.staffName}` : ''}
                 {sale.partyName || sale.customerName ? ` · ${sale.partyName ?? sale.customerName}` : ''}
               </Text>
               <Divider style={styles.dashed} />

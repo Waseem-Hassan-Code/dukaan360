@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +19,7 @@ import {
   Sheet,
   Text,
   useToast,
+  useConfirm,
 } from '@/components/ui';
 import { BarcodeView } from '@/components/BarcodeView';
 import { StockAdjustSheet } from '@/components/products/StockAdjustSheet';
@@ -37,6 +38,7 @@ import { formatMoney, formatPercent, formatQty, moneyToInput, parseMoney, parseQ
 import { formatDateTime } from '@/lib/dates';
 import { formatPackQty } from '@/lib/packs';
 import { parseExpiryInput } from '@/lib/expiry';
+import { Guard } from '@/components/staff/Guard';
 
 const REASON_LABEL: Record<StockReason, string> = {
   opening: 'Opening stock',
@@ -90,11 +92,12 @@ const EMPTY: Form = {
   packs: [],
 };
 
-export default function ProductEditor() {
+function ProductEditorInner() {
   const params = useLocalSearchParams<{ id: string; barcode?: string }>();
   const isNew = params.id === 'new';
   const productId = isNew ? null : Number(params.id);
   const db = useDb();
+  const confirm = useConfirm();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { settings, money, locale } = useSettings();
@@ -257,20 +260,19 @@ export default function ProductEditor() {
     }
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (!productId) return;
-    Alert.alert('Remove this product?', 'Products with past sales are archived so receipts stay complete.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          const r = await removeProduct(db, productId);
-          toast.show(r === 'archived' ? 'Product archived' : 'Product deleted', 'info');
-          router.back();
-        },
-      },
-    ]);
+    const ok = await confirm({
+      title: 'Remove this product?',
+      message: 'Products with past sales are archived so receipts stay complete.',
+      confirmLabel: 'Remove',
+      tone: 'danger',
+      icon: 'trash-can-outline',
+    });
+    if (!ok) return;
+    const r = await removeProduct(db, productId);
+    toast.show(r === 'archived' ? 'Product archived' : 'Product deleted', 'info');
+    router.back();
   };
 
   const addCategory = async () => {
@@ -576,3 +578,11 @@ const styles = StyleSheet.create({
     boxShadow: shadows.float,
   },
 });
+
+export default function ProductEditor() {
+  return (
+    <Guard perm="productsEdit" title="Product">
+      <ProductEditorInner />
+    </Guard>
+  );
+}

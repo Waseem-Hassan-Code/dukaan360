@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +21,7 @@ import {
   Sheet,
   Text,
   useToast,
+  useConfirm,
 } from '@/components/ui';
 import { useDb, useQuery } from '@/db/hooks';
 import { addCounted, applyCount, discardCount, getCount, removeCounted, setCounted } from '@/db/counts';
@@ -34,14 +35,16 @@ import { formatDateTime } from '@/lib/dates';
 import { formatMoney, formatQty, parseQty, roundQty } from '@/lib/money';
 import { formatPackQty } from '@/lib/packs';
 import { countSummary, lineVariance } from '@/lib/stockCount';
+import { Guard } from '@/components/staff/Guard';
 
 type Filter = 'all' | 'todo' | 'diff';
 
 /** One count session: scan or type quantities, see the differences, apply. */
-export default function CountScreen() {
+function CountScreenInner() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const countId = Number(id);
   const db = useDb();
+  const confirm = useConfirm();
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { money, locale } = useSettings();
@@ -105,7 +108,7 @@ export default function CountScreen() {
       packs: p.packs.map((k) => ({ name: k.name, factor: k.factor })),
     };
 
-  const apply = () => {
+  const apply = async () => {
     if (!count) return;
     if (summary.counted === 0) {
       errorFeedback();
@@ -113,44 +116,50 @@ export default function CountScreen() {
       return;
     }
     const changes = summary.short + summary.over;
-    Alert.alert(
-      'Apply this count?',
-      changes === 0
-        ? `All ${summary.counted} counted products match the record. The count will be closed.`
-        : `${changes} product${changes === 1 ? '' : 's'} will be corrected (${formatMoney(summary.varianceValue, money)} at cost). Products you did not count stay as they are. This can't be undone.`,
-      [
-        { text: 'Not yet', style: 'cancel' },
-        {
-          text: 'Apply',
-          onPress: async () => {
-            setApplying(true);
-            try {
-              const r = await applyCount(db, countId);
-              successFeedback();
-              toast.show(r.changed ? `Stock corrected for ${r.changed} products` : 'Count closed, no differences');
-            } catch (e) {
-              toast.show(e instanceof Error ? e.message : 'Could not apply', 'danger');
-            } finally {
-              setApplying(false);
-            }
-          },
-        },
-      ],
-    );
+    const ok = await confirm({
+      title: 'Apply this count?',
+      message:
+        changes === 0
+          ? `All ${summary.counted} counted products match the record. The count will be closed.`
+          : 'Stock is set to what you counted. Products you did not count stay as they are. This can’t be undone.',
+      details:
+        changes === 0
+          ? undefined
+          : [
+              `${summary.short} short, ${summary.over} extra`,
+              `Difference at cost: ${formatMoney(summary.varianceValue, money)}`,
+            ],
+      confirmLabel: 'Apply',
+      cancelLabel: 'Not yet',
+      tone: 'success',
+      icon: 'clipboard-check-outline',
+    });
+    if (!ok) return;
+    setApplying(true);
+    try {
+      const r = await applyCount(db, countId);
+      successFeedback();
+      toast.show(r.changed ? `Stock corrected for ${r.changed} products` : 'Count closed, no differences');
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Could not apply', 'danger');
+    } finally {
+      setApplying(false);
+    }
   };
 
-  const discard = () =>
-    Alert.alert('Discard this count?', 'Nothing in stock changes.', [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Discard',
-        style: 'destructive',
-        onPress: async () => {
-          await discardCount(db, countId);
-          router.back();
-        },
-      },
-    ]);
+  const discard = async () => {
+    const ok = await confirm({
+      title: 'Discard this count?',
+      message: 'What you counted is thrown away. Nothing in stock changes.',
+      confirmLabel: 'Discard',
+      cancelLabel: 'Keep',
+      tone: 'danger',
+      icon: 'trash-can-outline',
+    });
+    if (!ok) return;
+    await discardCount(db, countId);
+    router.back();
+  };
 
   const lines = (count?.lines ?? []).filter((l) => {
     if (filter === 'todo') return l.counted == null;
@@ -448,3 +457,11 @@ const styles = StyleSheet.create({
     boxShadow: shadows.float,
   },
 });
+
+export default function CountScreen() {
+  return (
+    <Guard perm="counts" title="Stock count">
+      <CountScreenInner />
+    </Guard>
+  );
+}

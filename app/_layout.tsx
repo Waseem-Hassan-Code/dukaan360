@@ -13,7 +13,10 @@ import { migrate } from '@/db/schema';
 import type { Db } from '@/db/types';
 import { SettingsProvider } from '@/state/settings';
 import { CartProvider } from '@/state/cart';
-import { ToastProvider } from '@/components/ui';
+import { DialogProvider, ToastProvider } from '@/components/ui';
+import { AccountProvider } from '@/state/account';
+import { StaffProvider } from '@/state/staff';
+import { StaffOverlays } from '@/components/staff/StaffOverlays';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -42,6 +45,9 @@ export default function RootLayout() {
           <SettingsProvider>
             <CartProvider>
               <ToastProvider>
+                <DialogProvider>
+                <AccountProvider>
+                <StaffProvider>
                 <StatusBar style="dark" />
                 {/* Platform-native transitions: iOS slide, Android Material. */}
                 <Stack
@@ -60,6 +66,10 @@ export default function RootLayout() {
                   <Stack.Screen name="categories" />
                   <Stack.Screen name="currency" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
                 </Stack>
+                <StaffOverlays />
+                </StaffProvider>
+                </AccountProvider>
+                </DialogProvider>
               </ToastProvider>
             </CartProvider>
           </SettingsProvider>

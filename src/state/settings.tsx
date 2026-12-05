@@ -52,6 +52,26 @@ export type Settings = {
   labelShowName: boolean;
   labelShowBusiness: boolean;
 
+  /** Open and close the cash drawer by shift (expected vs counted cash). */
+  shiftsEnabled: boolean;
+  shiftPrefix: string;
+  /** When the last backup file was made (ISO), for the reminder. */
+  lastBackupAt: string | null;
+
+  /** Staff sign in with PINs; the app locks itself. */
+  staffEnabled: boolean;
+  /** Lock after the app has been in the background this long (minutes). 0 = straight away, -1 = never. */
+  lockAfterMinutes: number;
+  cashierCanDiscount: boolean;
+  cashierCanReturn: boolean;
+  /** Owner recovery code (salted hash), for a forgotten owner PIN. */
+  staffRecoveryHash: string | null;
+  staffRecoverySalt: string | null;
+
+  /** Back up to the cloud by itself once a day while signed in. */
+  autoCloudBackup: boolean;
+  lastCloudBackupAt: string | null;
+
   beep: boolean;
   haptics: boolean;
   /** Bluetooth/USB scanners type like a keyboard: keep a focused input without the on-screen keyboard. */
@@ -103,6 +123,17 @@ export function defaultSettings(): Settings {
     labelShowPrice: true,
     labelShowName: true,
     labelShowBusiness: false,
+    shiftsEnabled: false,
+    shiftPrefix: 'SH-',
+    lastBackupAt: null,
+    staffEnabled: false,
+    lockAfterMinutes: 5,
+    cashierCanDiscount: true,
+    cashierCanReturn: false,
+    staffRecoveryHash: null,
+    staffRecoverySalt: null,
+    autoCloudBackup: true,
+    lastCloudBackupAt: null,
     beep: true,
     haptics: true,
     hardwareScanner: false,

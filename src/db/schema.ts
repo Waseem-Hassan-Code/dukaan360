@@ -329,6 +329,126 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX IF NOT EXISTS stock_count_items_count ON stock_count_items(count_id);
   `,
+  // v5: expenses, cash drawer shifts and cash in/out.
+  `
+  CREATE TABLE IF NOT EXISTS shifts (
+    id INTEGER PRIMARY KEY,
+    number TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','closed')),
+    opening_cash INTEGER NOT NULL DEFAULT 0,
+    expected_cash INTEGER,
+    counted_cash INTEGER,
+    difference INTEGER,
+    note TEXT,
+    summary TEXT,
+    opened_at TEXT NOT NULL,
+    closed_at TEXT
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS shifts_one_open ON shifts(status) WHERE status = 'open';
+  CREATE INDEX IF NOT EXISTS shifts_opened ON shifts(opened_at);
+
+  CREATE TABLE IF NOT EXISTS cash_moves (
+    id INTEGER PRIMARY KEY,
+    shift_id INTEGER REFERENCES shifts(id) ON DELETE CASCADE,
+    direction TEXT NOT NULL CHECK (direction IN ('in','out')),
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    reason TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS cash_moves_created ON cash_moves(created_at);
+
+  CREATE TABLE IF NOT EXISTS expenses (
+    id INTEGER PRIMARY KEY,
+    category TEXT NOT NULL,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    method TEXT NOT NULL,
+    paid_to TEXT,
+    note TEXT,
+    spent_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS expenses_spent ON expenses(spent_at);
+  CREATE INDEX IF NOT EXISTS expenses_created ON expenses(created_at);
+  `,
+  // v6: staff with PINs and roles, who did what (filled in by triggers from the signed-in staff), audit log.
+  `
+  CREATE TABLE IF NOT EXISTS staff (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('owner','manager','cashier')),
+    pin_hash TEXT NOT NULL,
+    pin_salt TEXT NOT NULL,
+    color TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    failed_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until TEXT,
+    last_login_at TEXT,
+    created_at TEXT NOT NULL
+  );
+
+  -- Device-only state (who is signed in). Not part of backups.
+  CREATE TABLE IF NOT EXISTS app_session (
+    key TEXT PRIMARY KEY,
+    value TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS audit_log (
+    id INTEGER PRIMARY KEY,
+    staff_id INTEGER,
+    action TEXT NOT NULL,
+    detail TEXT,
+    approved_by INTEGER,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS audit_log_created ON audit_log(created_at);
+
+  ALTER TABLE shifts ADD COLUMN closed_by INTEGER;
+  ALTER TABLE sales ADD COLUMN staff_id INTEGER;
+  ALTER TABLE returns ADD COLUMN staff_id INTEGER;
+  ALTER TABLE purchases ADD COLUMN staff_id INTEGER;
+  ALTER TABLE expenses ADD COLUMN staff_id INTEGER;
+  ALTER TABLE party_ledger ADD COLUMN staff_id INTEGER;
+  ALTER TABLE orders ADD COLUMN staff_id INTEGER;
+  ALTER TABLE cash_moves ADD COLUMN staff_id INTEGER;
+  ALTER TABLE stock_movements ADD COLUMN staff_id INTEGER;
+  ALTER TABLE shifts ADD COLUMN staff_id INTEGER;
+  CREATE TRIGGER IF NOT EXISTS sales_staff AFTER INSERT ON sales WHEN NEW.staff_id IS NULL
+  BEGIN
+    UPDATE sales SET staff_id = (SELECT CAST(value AS INTEGER) FROM app_session WHERE key = 'staff_id') WHERE rowid = NEW.rowid;
+  END;
+  CREATE TRIGGER IF NOT EXISTS returns_staff AFTER INSERT ON returns WHEN NEW.staff_id IS NULL
+  BEGIN
+    UPDATE returns SET staff_id = (SELECT CAST(value AS INTEGER) FROM app_session WHERE key = 'staff_id') WHERE rowid = NEW.rowid;
+  END;
+  CREATE TRIGGER IF NOT EXISTS purchases_staff AFTER INSERT ON purchases WHEN NEW.staff_id IS NULL
+  BEGIN
+    UPDATE purchases SET staff_id = (SELECT CAST(value AS INTEGER) FROM app_session WHERE key = 'staff_id') WHERE rowid = NEW.rowid;
+  END;
+  CREATE TRIGGER IF NOT EXISTS expenses_staff AFTER INSERT ON expenses WHEN NEW.staff_id IS NULL
+  BEGIN
+    UPDATE expenses SET staff_id = (SELECT CAST(value AS INTEGER) FROM app_session WHERE key = 'staff_id') WHERE rowid = NEW.rowid;
+  END;
+  CREATE TRIGGER IF NOT EXISTS party_ledger_staff AFTER INSERT ON party_ledger WHEN NEW.staff_id IS NULL
+  BEGIN
+    UPDATE party_ledger SET staff_id = (SELECT CAST(value AS INTEGER) FROM app_session WHERE key = 'staff_id') WHERE rowid = NEW.rowid;
+  END;
+  CREATE TRIGGER IF NOT EXISTS orders_staff AFTER INSERT ON orders WHEN NEW.staff_id IS NULL
+  BEGIN
+    UPDATE orders SET staff_id = (SELECT CAST(value AS INTEGER) FROM app_session WHERE key = 'staff_id') WHERE rowid = NEW.rowid;
+  END;
+  CREATE TRIGGER IF NOT EXISTS cash_moves_staff AFTER INSERT ON cash_moves WHEN NEW.staff_id IS NULL
+  BEGIN
+    UPDATE cash_moves SET staff_id = (SELECT CAST(value AS INTEGER) FROM app_session WHERE key = 'staff_id') WHERE rowid = NEW.rowid;
+  END;
+  CREATE TRIGGER IF NOT EXISTS stock_movements_staff AFTER INSERT ON stock_movements WHEN NEW.staff_id IS NULL
+  BEGIN
+    UPDATE stock_movements SET staff_id = (SELECT CAST(value AS INTEGER) FROM app_session WHERE key = 'staff_id') WHERE rowid = NEW.rowid;
+  END;
+  CREATE TRIGGER IF NOT EXISTS shifts_staff AFTER INSERT ON shifts WHEN NEW.staff_id IS NULL
+  BEGIN
+    UPDATE shifts SET staff_id = (SELECT CAST(value AS INTEGER) FROM app_session WHERE key = 'staff_id') WHERE rowid = NEW.rowid;
+  END;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

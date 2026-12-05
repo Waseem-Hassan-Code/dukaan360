@@ -35,6 +35,7 @@ import { balanceAfterPurchase, computePurchase, quickPayments, type PurchaseLine
 import { formatMoney, formatQty, moneyToInput, multiply, parseMoney, parseQty } from '@/lib/money';
 import { newLineKey } from '@/lib/cart';
 import { parseExpiryInput } from '@/lib/expiry';
+import { Guard } from '@/components/staff/Guard';
 
 type Draft = {
   key: string;
@@ -53,7 +54,7 @@ type Draft = {
   expiryText: string;
 };
 
-export default function NewPurchase() {
+function NewPurchaseInner() {
   const params = useLocalSearchParams<{ partyId?: string }>();
   const db = useDb();
   const insets = useSafeAreaInsets();
@@ -551,3 +552,11 @@ const styles = StyleSheet.create({
     boxShadow: shadows.float,
   },
 });
+
+export default function NewPurchase() {
+  return (
+    <Guard perm="purchases" title="New purchase">
+      <NewPurchaseInner />
+    </Guard>
+  );
+}

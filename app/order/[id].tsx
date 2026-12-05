@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
 import { colors, enterItem, enterUp, space } from '@/theme';
-import { Badge, Clay, ClayButton, ClayTint, Divider, Header, Icon, Row, ScrollScreen, Text, useToast } from '@/components/ui';
+import { Badge, Clay, ClayButton, ClayTint, Divider, Header, Icon, Row, ScrollScreen, Text, useToast, useConfirm } from '@/components/ui';
 import { useDb, useQuery } from '@/db/hooks';
 import { getOrder, setOrderStatus } from '@/db/orders';
 import { getParty } from '@/db/parties';
@@ -21,6 +21,7 @@ import { formatMoney, formatQty } from '@/lib/money';
 export default function OrderDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const db = useDb();
+  const confirm = useConfirm();
   const toast = useToast();
   const cart = useCart();
   const { money, business, docExtras, settings, locale } = useSettings();
@@ -81,10 +82,16 @@ export default function OrderDetail() {
 
   const cancel = () => {
     if (!o) return;
-    Alert.alert(`Cancel ${o.number}?`, 'Nothing changes in stock or accounts. You can reopen it later.', [
-      { text: 'Keep', style: 'cancel' },
-      { text: 'Cancel it', style: 'destructive', onPress: () => setOrderStatus(db, o.id, 'cancelled') },
-    ]);
+    confirm({
+      title: `Cancel ${o.number}?`,
+      message: 'Nothing changes in stock or accounts. You can reopen it later.',
+      confirmLabel: 'Cancel it',
+      cancelLabel: 'Keep',
+      tone: 'danger',
+      icon: 'close-circle-outline',
+    }).then((ok) => {
+      if (ok) setOrderStatus(db, o.id, 'cancelled');
+    });
   };
 
   return (

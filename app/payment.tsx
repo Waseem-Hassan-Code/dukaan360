@@ -13,8 +13,11 @@ import type { Party, PaymentMethod } from '@/db/types';
 import { useSettings } from '@/state/settings';
 import { errorFeedback, successFeedback } from '@/state/feedback';
 import { formatMoney, moneyToInput, parseMoney } from '@/lib/money';
+import { Guard } from '@/components/staff/Guard';
+import { useStaff } from '@/state/staff';
 
-export default function PaymentScreen() {
+function PaymentScreenInner() {
+  const staff = useStaff();
   const params = useLocalSearchParams<{ partyId?: string; direction?: PaymentDirection }>();
   const db = useDb();
   const insets = useSafeAreaInsets();
@@ -52,6 +55,7 @@ export default function PaymentScreen() {
       setError('Enter the amount');
       return;
     }
+    if (direction === 'out' && !(await staff.allow('payOut', `Pay ${formatMoney(value, money)} to ${party.name}`))) return;
     setSaving(true);
     try {
       await recordPayment(db, { partyId: party.id, direction, amount: value, method, note });
@@ -194,3 +198,11 @@ const styles = StyleSheet.create({
     boxShadow: shadows.float,
   },
 });
+
+export default function PaymentScreen() {
+  return (
+    <Guard perm="receivePayment" title="Payment">
+      <PaymentScreenInner />
+    </Guard>
+  );
+}

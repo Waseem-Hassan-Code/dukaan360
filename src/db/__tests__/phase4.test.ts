@@ -47,10 +47,10 @@ async function supplier(db: NonNullable<Awaited<ReturnType<typeof fresh>>>) {
   return createParty(db, { name: 'Nestle Dist', phone: null, address: null, kind: 'supplier', priceTier: 'retail', creditLimit: null, note: null });
 }
 
-test('schema v4 is the latest and adds pack, batch and count tables', async (t) => {
+test('schema v4 adds pack, batch and count tables', async (t) => {
   const db = await fresh();
   if (!db) return t.skip('node:sqlite not available');
-  assert.equal(SCHEMA_VERSION, 4);
+  assert.ok(SCHEMA_VERSION >= 4);
   const tables = await db.getAllAsync<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table'`, []);
   const names = tables.map((x) => x.name);
   for (const n of ['product_packs', 'product_batches', 'stock_counts', 'stock_count_items']) assert.ok(names.includes(n), n);

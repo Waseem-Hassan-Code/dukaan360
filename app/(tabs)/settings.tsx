@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router } from 'expo-router';
 import Constants from 'expo-constants';
@@ -20,15 +20,19 @@ import {
   Sheet,
   Text,
   useToast,
+  useConfirm,
 } from '@/components/ui';
 import { useDb } from '@/db/hooks';
 import { seedSampleData } from '@/db/seed';
 import { useSettings } from '@/state/settings';
 import { currencyInfo } from '@/lib/currencies';
 import { formatMoney, formatPercent, parseQty } from '@/lib/money';
+import { formatDateTime } from '@/lib/dates';
 import { successFeedback } from '@/state/feedback';
 import { BusinessTypeSheet } from '@/components/BusinessTypePicker';
 import { BUSINESS_TYPES } from '@/lib/business';
+import { Guard } from '@/components/staff/Guard';
+import { useAccount } from '@/state/account';
 
 const TAX_LABELS = ['Tax', 'VAT', 'GST', 'Sales tax'];
 
@@ -81,9 +85,11 @@ function BusinessSheet({ visible, onClose }: { visible: boolean; onClose: () => 
   );
 }
 
-export default function SettingsScreen() {
-  const { settings, update, money } = useSettings();
+function SettingsScreenInner() {
+  const { settings, update, money, locale } = useSettings();
+  const account = useAccount();
   const db = useDb();
+  const confirm = useConfirm();
   const toast = useToast();
   const [bizOpen, setBizOpen] = useState(false);
   const [typeOpen, setTypeOpen] = useState(false);
@@ -111,21 +117,22 @@ export default function SettingsScreen() {
   };
 
   const loadDemo = () =>
-    Alert.alert('Add demo products?', '19 sample products with in-store barcodes will be added. Existing products are kept.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Add',
-        onPress: async () => {
-          setSeeding(true);
-          try {
-            const n = await seedSampleData(db, settings.currency);
-            toast.show(n > 0 ? `${n} demo products added` : 'Demo products are already there', 'success');
-          } finally {
-            setSeeding(false);
-          }
-        },
-      },
-    ]);
+    confirm({
+      title: 'Add demo products?',
+      message: '19 sample products with in-store barcodes will be added. Existing products are kept.',
+      confirmLabel: 'Add',
+      tone: 'primary',
+      icon: 'package-variant-plus',
+    }).then(async (ok) => {
+      if (!ok) return;
+      setSeeding(true);
+      try {
+        const n = await seedSampleData(db, settings.currency);
+        toast.show(n > 0 ? `${n} demo products added` : 'Demo products are already there', 'success');
+      } finally {
+        setSeeding(false);
+      }
+    });
 
   const switchRow = (title: string, subtitle: string, value: boolean, onChange: (v: boolean) => void) => (
     <ListRow title={title} subtitle={subtitle} right={<ClaySwitch value={value} onChange={onChange} accessibilityLabel={title} />} />
@@ -320,6 +327,56 @@ export default function SettingsScreen() {
         </Clay>
       </Animated.View>
 
+      <SectionTitle title="Account and staff" />
+      <Animated.View entering={enterItem(4)}>
+        <Clay rounded="xl">
+          <ListRow
+            icon="cloud-lock-outline"
+            iconColor={colors.sky}
+            iconBg={colors.skySoft}
+            title="Account & cloud backup"
+            subtitle={account.user ? `Signed in as ${account.user.email}` : 'Optional: daily backup to the cloud'}
+            onPress={() => router.push('/account')}
+          />
+          <Divider />
+          <ListRow
+            icon="account-group-outline"
+            iconColor={colors.teal}
+            iconBg={colors.tealSoft}
+            title="Staff & PINs"
+            subtitle={settings.staffEnabled ? 'On: everyone signs in with a PIN' : 'Off: give each person their own PIN'}
+            onPress={() => router.push('/staff')}
+          />
+        </Clay>
+      </Animated.View>
+
+      <SectionTitle title="Money, reports and backup" />
+      <Animated.View entering={enterItem(4)}>
+        <Clay rounded="xl">
+          {switchRow(
+            'Cash drawer shifts',
+            'Open the drawer with a float, close it with a count, see short or over',
+            settings.shiftsEnabled,
+            (v) => update({ shiftsEnabled: v }),
+          )}
+          <Divider />
+          <ListRow icon="cash-register" iconColor={colors.success} iconBg={colors.successSoft} title="Cash drawer" subtitle="Current shift and past shift reports" onPress={() => router.push('/drawer')} />
+          <Divider />
+          <ListRow icon="chart-box-outline" iconColor={colors.teal} iconBg={colors.tealSoft} title="Reports" subtitle="Sales, profit, expenses, tax, best sellers" onPress={() => router.push('/reports')} />
+          <Divider />
+          <ListRow icon="wallet-outline" iconColor={colors.warning} iconBg={colors.warningSoft} title="Expenses" subtitle="Rent, bills, salaries and other costs" onPress={() => router.push('/expenses')} />
+          <Divider />
+          <ListRow
+            icon="database-export-outline"
+            iconColor={colors.sky}
+            iconBg={colors.skySoft}
+            title="Export & backup"
+            subtitle={settings.lastBackupAt ? `Last backup ${formatDateTime(settings.lastBackupAt, locale)}` : 'No backup yet: save a copy of your data'}
+            onPress={() => router.push('/export')}
+          />
+        </Clay>
+      </Animated.View>
+
       <SectionTitle title="Stock, expiry and labels" />
       <Animated.View entering={enterItem(4)}>
         <Clay rounded="xl" style={{ gap: space.md }}>
@@ -379,7 +436,7 @@ export default function SettingsScreen() {
       <SectionTitle title="Coming next" />
       <Clay rounded="xl" color={colors.tealSoft} style={{ gap: 6 }}>
         <Text variant="bodyStrong" tone="teal">
-          Reports and profit by product, shifts and cash drawer, expenses and export; then staff logins, backup and printers.
+          Bluetooth receipt printers, Urdu and other languages (right-to-left), dark mode and Google sign-in.
         </Text>
         <Text variant="caption" tone="muted">
           Dukaan360 {Constants.expoConfig?.version ?? ''} · data is stored only on this device
@@ -392,3 +449,11 @@ export default function SettingsScreen() {
   );
 }
 
+
+export default function SettingsScreen() {
+  return (
+    <Guard perm="settings" title="Settings">
+      <SettingsScreenInner />
+    </Guard>
+  );
+}

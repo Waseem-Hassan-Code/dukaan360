@@ -36,6 +36,7 @@ import { LABEL_LAYOUTS, labelCount, labelLayout, labelsHtml, sheetCount, type La
 import { newLineKey, priceFor } from '@/lib/cart';
 import { cleanScan } from '@/lib/barcode';
 import { formatMoney, formatQty } from '@/lib/money';
+import { Guard } from '@/components/staff/Guard';
 
 type PriceMode = 'retail' | 'wholesale' | 'none';
 
@@ -57,7 +58,7 @@ function makeRow(product: Product, pack: ProductPack | null, copies: number, ext
 }
 
 /** Price stickers and barcode labels on A4 sticker sheets or a label printer roll. */
-export default function Labels() {
+function LabelsInner() {
   const db = useDb();
   const toast = useToast();
   const insets = useSafeAreaInsets();
@@ -404,3 +405,11 @@ const styles = StyleSheet.create({
     boxShadow: shadows.float,
   },
 });
+
+export default function Labels() {
+  return (
+    <Guard perm="labels" title="Labels">
+      <LabelsInner />
+    </Guard>
+  );
+}

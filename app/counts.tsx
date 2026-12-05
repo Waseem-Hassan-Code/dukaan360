@@ -12,6 +12,7 @@ import type { StockCount } from '@/db/types';
 import { useSettings } from '@/state/settings';
 import { formatDateTime } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
+import { Guard } from '@/components/staff/Guard';
 
 function statusBadge(c: StockCount) {
   if (c.status === 'open') return <Badge label="In progress" tone="warning" icon="progress-clock" />;
@@ -20,7 +21,7 @@ function statusBadge(c: StockCount) {
 }
 
 /** Stock count sessions: count the shelf, compare with the record, fix the stock. */
-export default function Counts() {
+function CountsInner() {
   const db = useDb();
   const toast = useToast();
   const insets = useSafeAreaInsets();
@@ -153,3 +154,11 @@ const styles = StyleSheet.create({
     boxShadow: shadows.float,
   },
 });
+
+export default function Counts() {
+  return (
+    <Guard perm="counts" title="Stock counts">
+      <CountsInner />
+    </Guard>
+  );
+}

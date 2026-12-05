@@ -11,3 +11,5 @@ export { Sheet } from './Sheet';
 export { ToastProvider, useToast } from './Toast';
 export { AnimatedNumber } from './AnimatedNumber';
 export { Screen, ScrollScreen, Header, SectionTitle, EmptyState, TAB_BAR_SPACE } from './Screen';
+export { DialogProvider, useConfirm, useDialog } from './ConfirmDialog';
+export type { ConfirmOptions, DialogTone } from './ConfirmDialog';

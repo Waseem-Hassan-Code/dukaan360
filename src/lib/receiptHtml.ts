@@ -85,6 +85,7 @@ export function receiptHtml(sale: SaleWithItems, biz: ReceiptBusiness, fmt: Mone
   <table>
     <tr><td>${sale.kind === 'wholesale' ? '<span class="badge">WHOLESALE</span> ' : ''}Receipt</td><td class="amt">${e(sale.number)}</td></tr>
     <tr><td class="muted">${e(formatDateTime(sale.createdAt))}</td><td class="amt muted">${e(PAYMENT_LABELS[sale.paymentMethod] ?? sale.paymentMethod)}</td></tr>
+    ${sale.staffName ? `<tr><td class="muted" colspan="2">Served by ${e(sale.staffName)}</td></tr>` : ''}
     ${sale.partyName || sale.customerName ? `<tr><td>Customer</td><td class="amt">${e(sale.partyName ?? sale.customerName ?? '')}</td></tr>` : ''}
   </table>
   <hr/>

@@ -115,8 +115,95 @@ A sale adds its total and subtracts what was received; a purchase subtracts its 
 - Fix: delivery and validity dates no longer show a day early in time zones west of UTC.
 - Database schema v4 (new tables for packs, batches and counts; existing data unchanged).
 
+## Phase 5 (reports, expenses, cash drawer, export and backup)
+
+**One-time step after updating:** Phase 5 uses two more Expo modules. In the project folder run
+
+```
+npx expo install expo-file-system expo-document-picker
+```
+
+- **Themed confirm dialogs** replace every system alert: clay/glass card, Material motion, clear destructive
+  buttons, screen-reader announcements, Android back closes it. Risky actions (restore) ask you to type a word first.
+- **Reports** for today, yesterday, this week, last 7 days, this month, last month, last 30 days, this year or any
+  dates: net sales, gross profit and margin, expenses, net profit; sales and profit chart by day or month; money in
+  and out by payment method; profit by product (sort by profit, sales or quantity), by category and by customer;
+  tax by rate. Share as an A4 PDF or the product profit as CSV. Returns are netted off.
+- **Expenses**: rent, electricity, salaries, tea and so on, with quick categories (your own categories are learnt),
+  payment method, paid to, note and date (today, yesterday or any day). Totals by category; they reduce net profit.
+- **Cash drawer shifts** (switch in Settings): open with the cash float, see what should be in the drawer (cash
+  sales, account payments, supplier payments, refunds, expenses, cash put in or taken out), close with a count and
+  see short / over. X report while open, Z report when closed; print or share as PDF.
+- **Export**: CSV for sales bills, sold items, purchases, expenses, account payments, stock movements, products
+  with stock value, and customers/suppliers with balances. Opens in Excel and Google Sheets (UTF-8, so Urdu and
+  Arabic names work).
+- **Backup file**: one file with all data and settings; save it to Google Drive or send it to yourself. Restore
+  replaces all data (a copy of the current data is kept on the phone first). The same format will be used for the
+  cloud backup with your account. Home reminds you when there has been no backup for a week.
+- Database schema v5 (new tables for expenses, shifts and cash moves; existing data unchanged).
+
+## Phase 6 (account, cloud backup, staff and app lock)
+
+**One-time step after updating:** `npx expo install firebase`. The account needs a Firebase project (below); without
+one the app works exactly as before and the Account screen says the cloud isn't set up.
+
+- **Account (optional)**: create an account or sign in with email and password, email verification, "forgot
+  password", sign out. The app never requires an account.
+- **Cloud backup**: "Back up now" plus an automatic daily backup while signed in. Backups are split into pieces
+  that fit Firestore, checked with a checksum when downloaded, and only the newest 5 are kept. Restore any of
+  them (same safety steps as a file restore: type RESTORE, current data saved first).
+- **Delete account in the app** (Google Play rule): password, then type DELETE. Removes every cloud backup and the
+  sign-in; data on the phone stays.
+- **Staff & PINs** (Settings → Staff & PINs, off by default): the owner turns it on with a PIN and gets a recovery
+  code to write down. Add managers and cashiers, each with their own PIN and colour.
+  - Lock screen: tap your name, enter your PIN. 5 wrong PINs: a 30 s wait, doubling up to 15 min.
+  - The app locks after it has been in the background for a chosen time (straight away, 1, 5, 15 min, never),
+    or from the lock button on Home.
+  - Roles: owner (everything), manager (no staff, settings or backup), cashier (sell, orders, receive payments,
+    cash drawer, labels). Owner switches: cashiers can give discounts, cashiers can take returns.
+  - Anything a person isn't allowed to do can be approved on the spot with a manager's or the owner's PIN
+    (discounts, price changes, returns, paying out, write-offs, locked screens). Approvals are logged.
+  - Every sale, payment, purchase, return, expense, stock change and shift records who made it. Receipts say
+    "Served by"; Reports has a Staff tab; the Staff screen shows an activity log.
+  - Forgot the owner PIN: the recovery code, or the account password if signed in.
+- Database schema v6 (staff, audit log, who-did-what on existing tables; existing data unchanged). Staff and
+  their PIN hashes are part of backups; who is signed in on a phone is not.
+
+### Firebase setup (once, about 10 minutes, free Spark plan)
+
+1. Go to https://console.firebase.google.com, **Create a project** (e.g. "dukaan360"). Google Analytics is not needed.
+2. **Build → Authentication → Get started → Sign-in method → Email/Password → Enable → Save.**
+3. **Build → Firestore Database → Create database**, pick a location near your users (for Pakistan:
+   `asia-south1`, Mumbai), start in **production mode**. Open the **Rules** tab, replace everything with the
+   contents of `firebase/firestore.rules` and **Publish**.
+4. **Project settings (gear) → General → Your apps → Web (</>)**, give it a name, **Register app**. Copy the
+   `firebaseConfig` values.
+5. In the project folder copy `.env.example` to `.env` and paste the values. `.env` is in `.gitignore`.
+6. Run `npx expo install firebase`, then `npx expo start --clear`. Open Settings → Account & cloud backup.
+
+If Expo shows "Component auth has not been registered yet", create `metro.config.js` with:
+
+```js
+const { getDefaultConfig } = require('expo/metro-config');
+const config = getDefaultConfig(__dirname);
+config.resolver.sourceExts.push('cjs');
+config.resolver.unstable_enablePackageExports = false;
+module.exports = config;
+```
+
+### Google Play requirements for the account
+
+- **Privacy policy**: edit `docs/privacy-policy.html` (fill in the [brackets]), host it (GitHub Pages works) and
+  put its address in Play Console → App content → Privacy policy, and in `.env` as `EXPO_PUBLIC_PRIVACY_URL`.
+- **Account deletion**: in-app deletion is built in. Play also asks for a web link: edit and host
+  `docs/delete-account.html` and give that address in App content → Data safety.
+- **Data safety form** (suggested answers, check them against your release): data is encrypted in transit; users
+  can request deletion; collected: Personal info → Email address and Name (account management), Financial info →
+  Purchase history and Other financial info, Personal info → Name and Phone number of the shop's own customers
+  (all "app functionality", only when the user backs up); not shared with third parties; no ads; no analytics.
+
 ## Next phases
 
-5. Reports: sales, profit, tax, cash-drawer shifts, expenses, CSV/PDF export.
-6. Staff and security: PIN logins and roles, backup/restore, Bluetooth thermal printers, languages and RTL, dark mode.
-7. Cloud sync and Play Store release.
+7. Bluetooth thermal printers (needs a development build), Urdu and other languages with right-to-left layout,
+   dark mode, Google sign-in.
+8. Sync across devices and Play Store release.

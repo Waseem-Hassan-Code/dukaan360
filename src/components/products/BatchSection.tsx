@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import { colors } from '@/theme';
-import { Badge, ClayButton, Divider, Field, PressableScale, Row, Sheet, Text, useToast } from '@/components/ui';
+import { Badge, ClayButton, Divider, Field, PressableScale, Row, Sheet, Text, useToast, useConfirm } from '@/components/ui';
 import { useDb, useQuery } from '@/db/hooks';
 import { listBatches, receiveBatch, unbatchedQty, updateBatch, writeOffBatch } from '@/db/batches';
 import type { Batch, Product } from '@/db/types';
@@ -9,6 +9,7 @@ import { useSettings } from '@/state/settings';
 import { successFeedback, warningFeedback } from '@/state/feedback';
 import { expiryStatus, expiryText, formatDay, parseExpiryInput, type ExpiryStatus } from '@/lib/expiry';
 import { formatQty, parseQty } from '@/lib/money';
+import { useStaff } from '@/state/staff';
 
 export const EXPIRY_TONE: Record<ExpiryStatus, 'danger' | 'warning' | 'success' | 'neutral'> = {
   expired: 'danger',
@@ -51,6 +52,8 @@ export function BatchRow({ batch, unit, onPress, showProduct }: { batch: Batch; 
 /** Actions on one batch: change its number/date, or write it off. */
 export function BatchSheet({ batch, unit, onClose }: { batch: Batch | null; unit: string; onClose: () => void }) {
   const db = useDb();
+  const staff = useStaff();
+  const confirm = useConfirm();
   const toast = useToast();
   const [no, setNo] = useState('');
   const [exp, setExp] = useState('');
@@ -75,26 +78,27 @@ export function BatchSheet({ batch, unit, onClose }: { batch: Batch | null; unit
     onClose();
   };
 
-  const writeOff = () => {
+  const writeOff = async () => {
     const n = parseQty(qty);
     if (n == null || n <= 0 || n > batch.qtyLeft) return setError(`Enter 1 to ${formatQty(batch.qtyLeft)}`);
-    Alert.alert(`Write off ${formatQty(n)} ${unit}?`, 'They come out of stock as damaged/expired. This shows in the stock history.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Write off',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await writeOffBatch(db, batch.id, n);
-            warningFeedback();
-            toast.show(`${formatQty(n)} ${unit} written off`, 'info');
-            onClose();
-          } catch (e) {
-            setError(e instanceof Error ? e.message : 'Could not write off');
-          }
-        },
-      },
-    ]);
+    if (!(await staff.allow('stockAdjust', 'Write off stock'))) return;
+    confirm({
+      title: `Write off ${formatQty(n)} ${unit}?`,
+      message: 'They come out of stock as damaged or expired. This shows in the stock history.',
+      confirmLabel: 'Write off',
+      tone: 'danger',
+      icon: 'delete-clock-outline',
+    }).then(async (ok) => {
+      if (!ok) return;
+      try {
+        await writeOffBatch(db, batch.id, n);
+        warningFeedback();
+        toast.show(`${formatQty(n)} ${unit} written off`, 'info');
+        onClose();
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Could not write off');
+      }
+    });
   };
 
   return (

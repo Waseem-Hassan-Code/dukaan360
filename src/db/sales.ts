@@ -28,6 +28,7 @@ type SaleRow = {
   created_at: string;
   party_id: number | null;
   party_name?: string | null;
+  staff_name?: string | null;
   previous_balance: number | null;
   balance_after: number | null;
 };
@@ -72,11 +73,13 @@ const mapSale = (r: SaleRow): Sale => ({
   createdAt: r.created_at,
   partyId: r.party_id ?? null,
   partyName: r.party_name ?? null,
+  staffName: r.staff_name ?? null,
   previousBalance: r.previous_balance ?? null,
   balanceAfter: r.balance_after ?? null,
 });
 
-const SALE_SELECT = 'SELECT s.*, p.name AS party_name FROM sales s LEFT JOIN parties p ON p.id = s.party_id';
+const SALE_SELECT =
+  'SELECT s.*, p.name AS party_name, st.name AS staff_name FROM sales s LEFT JOIN parties p ON p.id = s.party_id LEFT JOIN staff st ON st.id = s.staff_id';
 
 const mapItem = (r: ItemRow): SaleItem => ({
   id: r.id,

@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, enterItem, layoutTransition, radius, shadows, space } from '@/theme';
-import { Backdrop, ClayButton, EmptyState, Field, Header, Icon, PressableScale, Row, Sheet, Text } from '@/components/ui';
+import { Backdrop, ClayButton, EmptyState, Field, Header, Icon, PressableScale, Row, Sheet, Text, useConfirm } from '@/components/ui';
 import { useDb, useQuery } from '@/db/hooks';
 import { CATEGORY_COLORS, createCategory, deleteCategory, listCategories, updateCategory } from '@/db/categories';
 import type { Category } from '@/db/types';
+import { Guard } from '@/components/staff/Guard';
 
-export default function Categories() {
+function CategoriesInner() {
   const db = useDb();
+  const confirm = useConfirm();
   const insets = useSafeAreaInsets();
   const { data: categories } = useQuery((d) => listCategories(d), [], ['categories', 'products']);
   const [editing, setEditing] = useState<Category | 'new' | null>(null);
@@ -31,20 +33,19 @@ export default function Categories() {
     setEditing(null);
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (!editing || editing === 'new') return;
     const c = editing;
-    Alert.alert(`Delete ${c.name}?`, 'Its products stay, without a category.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          await deleteCategory(db, c.id);
-          setEditing(null);
-        },
-      },
-    ]);
+    const ok = await confirm({
+      title: `Delete ${c.name}?`,
+      message: 'Its products stay, without a category.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+      icon: 'trash-can-outline',
+    });
+    if (!ok) return;
+    await deleteCategory(db, c.id);
+    setEditing(null);
   };
 
   return (
@@ -136,3 +137,11 @@ const styles = StyleSheet.create({
   },
   colorSelected: { transform: [{ scale: 1.12 }] },
 });
+
+export default function Categories() {
+  return (
+    <Guard perm="productsEdit" title="Categories">
+      <CategoriesInner />
+    </Guard>
+  );
+}

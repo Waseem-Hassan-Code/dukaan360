@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,6 +18,7 @@ import {
   PressableScale,
   Row,
   Text,
+  useConfirm,
 } from '@/components/ui';
 import { TotalsBlock } from '@/components/pos/CartPanel';
 import { BalanceText, PartyAvatar, PartyPicker } from '@/components/parties/PartyBits';
@@ -36,6 +37,7 @@ import { quickCashOptions } from '@/lib/quickCash';
 
 export default function Checkout() {
   const db = useDb();
+  const confirm = useConfirm();
   const insets = useSafeAreaInsets();
   const { totals, cart, clear, setCustomer, setNote, setParty } = useCart();
   const { settings, money } = useSettings();
@@ -121,14 +123,16 @@ export default function Checkout() {
       return;
     }
     if (overLimit && party?.creditLimit != null) {
-      Alert.alert(
-        'Over the credit limit',
-        `${party.name} will owe ${formatMoney(after, money)}, above their limit of ${formatMoney(party.creditLimit, money)}.`,
-        [
-          { text: 'Go back', style: 'cancel' },
-          { text: 'Sell anyway', onPress: finish },
-        ],
-      );
+      confirm({
+        title: 'Over the credit limit',
+        message: `${party.name} will owe ${formatMoney(after, money)}, above their limit of ${formatMoney(party.creditLimit, money)}.`,
+        confirmLabel: 'Sell anyway',
+        cancelLabel: 'Go back',
+        tone: 'warning',
+        icon: 'account-alert-outline',
+      }).then((ok) => {
+        if (ok) finish();
+      });
       return;
     }
     finish();

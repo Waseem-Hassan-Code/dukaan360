@@ -12,3 +12,7 @@ ios/
 npm-debug.*
 expo-env.d.ts
 .DS_Store
+
+# Local settings (Firebase keys)
+.env
+.env*.local

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Linking, Share, StyleSheet, View } from 'react-native';
+import { Linking, Share, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -21,6 +21,7 @@ import {
   Text,
   useToast,
   type IconName,
+  useConfirm,
 } from '@/components/ui';
 import { PartyAvatar } from '@/components/parties/PartyBits';
 import { useDb, useQuery } from '@/db/hooks';
@@ -33,6 +34,7 @@ import { formatDateTime } from '@/lib/dates';
 import { formatMoney } from '@/lib/money';
 import { entryTitle, reminderText, statementHtml } from '@/lib/statementHtml';
 import { customerWord } from '@/lib/business';
+import { useStaff } from '@/state/staff';
 
 const ENTRY_ICON: Record<LedgerEntry['type'], { icon: IconName; color: string }> = {
   sale: { icon: 'receipt-text-outline', color: colors.primary },
@@ -46,9 +48,11 @@ const ENTRY_ICON: Record<LedgerEntry['type'], { icon: IconName; color: string }>
 };
 
 export default function PartyDetail() {
+  const staff = useStaff();
   const { id } = useLocalSearchParams<{ id: string }>();
   const partyId = Number(id);
   const db = useDb();
+  const confirm = useConfirm();
   const toast = useToast();
   const { settings, money, business, locale } = useSettings();
   const cart = useCart();
@@ -104,20 +108,21 @@ export default function PartyDetail() {
     else if (e.refType === 'return' && e.refId) router.push({ pathname: '/return/[id]', params: { id: String(e.refId) } });
   };
 
-  const removeEntry = (e: LedgerEntry) => {
+  const removeEntry = async (e: LedgerEntry) => {
+    if (!(await staff.allow('accountsEdit', 'Delete a ledger entry'))) return;
     if (e.refType) return;
-    Alert.alert('Delete this entry?', `${entryTitle(e)} of ${formatMoney(Math.abs(e.amount), money)} will be removed and the balance recalculated.`, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: () => {
-          deleteLedgerEntry(db, e.id)
-            .then(() => toast.show('Entry deleted', 'info'))
-            .catch((err: unknown) => toast.show(err instanceof Error ? err.message : 'Could not delete', 'danger'));
-        },
-      },
-    ]);
+    confirm({
+      title: 'Delete this entry?',
+      message: `${entryTitle(e)} of ${formatMoney(Math.abs(e.amount), money)} will be removed and the balance recalculated.`,
+      confirmLabel: 'Delete',
+      tone: 'danger',
+      icon: 'trash-can-outline',
+    }).then((ok) => {
+      if (!ok) return;
+      deleteLedgerEntry(db, e.id)
+        .then(() => toast.show('Entry deleted', 'info'))
+        .catch((err: unknown) => toast.show(err instanceof Error ? err.message : 'Could not delete', 'danger'));
+    });
   };
 
   if (data && !party) {

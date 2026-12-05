@@ -131,6 +131,8 @@ export type Sale = {
   /** Credit account the sale was charged to (null = walk-in). */
   partyId: number | null;
   partyName: string | null;
+  /** Who made the sale (staff PINs on). */
+  staffName?: string | null;
   /** Party balance before this sale, and after it (sale total minus amount paid). */
   previousBalance: Money | null;
   balanceAfter: Money | null;

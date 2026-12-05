@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
-  Alert,
   FlatList,
   ScrollView,
   StyleSheet,
@@ -29,6 +28,7 @@ import {
   TAB_BAR_SPACE,
   Text,
   useToast,
+  useConfirm,
 } from '@/components/ui';
 import { ProductTile } from '@/components/pos/ProductTile';
 import { CartPanel } from '@/components/pos/CartPanel';
@@ -47,9 +47,12 @@ import { cleanScan } from '@/lib/barcode';
 import { computeCart, type SaleKind } from '@/lib/cart';
 import { formatMoney, formatQty } from '@/lib/money';
 import { formatDateTime } from '@/lib/dates';
+import { useStaff } from '@/state/staff';
 
 export default function Sell() {
+  const staff = useStaff();
   const db = useDb();
+  const confirm = useConfirm();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const wide = width >= 820;
@@ -134,17 +137,17 @@ export default function Sell() {
   };
 
   const confirmClear = () =>
-    Alert.alert('Clear the cart?', 'All items in this sale will be removed.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Clear',
-        style: 'destructive',
-        onPress: () => {
-          cart.clear();
-          setCartOpen(false);
-        },
-      },
-    ]);
+    confirm({
+      title: 'Clear the cart?',
+      message: 'All items in this sale will be removed.',
+      confirmLabel: 'Clear',
+      tone: 'danger',
+      icon: 'cart-remove',
+    }).then((ok) => {
+      if (!ok) return;
+      cart.clear();
+      setCartOpen(false);
+    });
 
   const hold = () => {
     cart.hold();
@@ -376,8 +379,15 @@ export default function Sell() {
           if (editKey) cart.remove(editKey);
           setEditKey(null);
         }}
-        onSave={(patch) => {
-          if (editKey) cart.patchLine(editKey, patch);
+        onSave={async (patch) => {
+          if (!editKey) return;
+          const before = editingCartLine;
+          const sameDiscount = JSON.stringify(patch.discount ?? null) === JSON.stringify(before?.discount ?? null);
+          if (patch.discount && !sameDiscount && !(await staff.allow('discount', `Discount on ${before?.product.name ?? 'an item'}`))) return;
+          if (patch.priceOverride != null && patch.priceOverride !== (before?.priceOverride ?? null)) {
+            if (!(await staff.allow('priceOverride', `New price for ${before?.product.name ?? 'an item'}`))) return;
+          }
+          cart.patchLine(editKey, patch);
           setEditKey(null);
         }}
       />
@@ -386,7 +396,8 @@ export default function Sell() {
         current={cart.cart.discount}
         money={money}
         onClose={() => setDiscountOpen(false)}
-        onSave={(d) => {
+        onSave={async (d) => {
+          if (d && !(await staff.allow('discount', 'Discount on the whole bill'))) return;
           cart.setDiscount(d);
           setDiscountOpen(false);
         }}

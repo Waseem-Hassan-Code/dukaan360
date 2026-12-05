@@ -30,14 +30,18 @@ import { businessTagline } from '@/lib/business';
 import { useState } from 'react';
 import { listSales } from '@/db/sales';
 import { expirySummary } from '@/db/batches';
+import { currentShift, shiftReport } from '@/db/shifts';
 import { useSettings } from '@/state/settings';
 import { formatMoney, formatQty } from '@/lib/money';
 import { formatTime, greeting, startOfDay } from '@/lib/dates';
 import { PAYMENT_LABELS } from '@/lib/receiptHtml';
+import { useStaff } from '@/state/staff';
+import type { Permission } from '@/lib/permissions';
 
-type Action = { icon: IconName; label: string; color: string; soft: string; onPress: () => void };
+type Action = { icon: IconName; label: string; color: string; soft: string; onPress: () => void; perm?: Permission };
 
 export default function Dashboard() {
+  const staff = useStaff();
   const { settings, money, locale } = useSettings();
   const [typeOpen, setTypeOpen] = useState(false);
   const { width } = useWindowDimensions();
@@ -57,10 +61,12 @@ export default function Dashboard() {
         orderCounts(db, dayKey(new Date())),
         expirySummary(db, settings.expiryAlertDays),
       ]);
-      return { summary, days, alerts, top, recent, balances, flow, orders, expiry };
+      const open = settings.shiftsEnabled ? await currentShift(db) : null;
+      const drawer = open ? await shiftReport(db, open) : null;
+      return { summary, days, alerts, top, recent, balances, flow, orders, expiry, drawer };
     },
-    [today, settings.expiryAlertDays],
-    ['sales', 'products', 'stock', 'parties', 'payments', 'purchases', 'returns', 'orders'],
+    [today, settings.expiryAlertDays, settings.shiftsEnabled],
+    ['sales', 'products', 'stock', 'parties', 'payments', 'purchases', 'returns', 'orders', 'shifts', 'expenses'],
   );
 
   const fmt = (v: number) => formatMoney(v, money);
@@ -82,6 +88,7 @@ export default function Dashboard() {
     {
       icon: 'truck-delivery-outline',
       label: 'New purchase',
+      perm: 'purchases',
       color: colors.teal,
       soft: colors.tealSoft,
       onPress: () => router.push('/purchase/new'),
@@ -107,7 +114,26 @@ export default function Dashboard() {
       soft: colors.plumSoft,
       onPress: () => router.push({ pathname: '/return/new', params: { side: 'sale' } }),
     },
+    {
+      icon: 'chart-box-outline',
+      label: 'Reports',
+      perm: 'reports',
+      color: colors.teal,
+      soft: colors.tealSoft,
+      onPress: () => router.push('/reports'),
+    },
+    {
+      icon: 'wallet-outline',
+      label: 'Expenses',
+      perm: 'expenses',
+      color: colors.warning,
+      soft: colors.warningSoft,
+      onPress: () => router.push('/expenses'),
+    },
   ];
+  const backupStale =
+    (data?.recent.length ?? 0) > 0 &&
+    (!settings.lastBackupAt || Date.now() - new Date(settings.lastBackupAt).getTime() > 7 * 86_400_000);
 
   const s = data?.summary;
 
@@ -117,6 +143,7 @@ export default function Dashboard() {
         <View style={{ flex: 1 }}>
           <Text variant="label" tone="muted">
             {greeting()}
+            {staff.current ? `, ${staff.current.name.split(' ')[0]}` : ''}
             {settings.businessType ? ` · ${businessTagline(settings.businessType, settings.brands)}` : ''}
           </Text>
           <Text variant="title" numberOfLines={1}>
@@ -128,7 +155,10 @@ export default function Dashboard() {
           accessibilityLabel="Look up a product by barcode"
           onPress={() => router.push({ pathname: '/scanner', params: { mode: 'find' } })}
         />
-        <IconButton icon="cog-outline" accessibilityLabel="Settings" onPress={() => router.push('/settings')} />
+        {staff.enabled ? (
+          <IconButton icon="account-lock-outline" accessibilityLabel={`Lock the app${staff.current ? `, signed in as ${staff.current.name}` : ''}`} onPress={staff.lock} />
+        ) : null}
+        {staff.can('settings') ? <IconButton icon="cog-outline" accessibilityLabel="Settings" onPress={() => router.push('/settings')} /> : null}
       </Animated.View>
 
       <View style={[wide && { flexDirection: 'row', gap: space.lg, alignItems: 'flex-start' }]}>
@@ -154,7 +184,9 @@ export default function Dashboard() {
                   { label: 'Sales', value: s?.salesCount ?? 0, f: (v: number) => String(v) },
                   { label: 'Avg. sale', value: s?.avgTicket ?? 0, f: (v: number) => formatMoney(v, money, { compact: true }) },
                   { label: 'Profit', value: s?.profit ?? 0, f: (v: number) => formatMoney(v, money, { compact: true }) },
-                ].map((x) => (
+                ]
+                  .filter((x) => x.label !== 'Profit' || staff.can('viewCost'))
+                  .map((x) => (
                   <View key={x.label} style={styles.heroStat}>
                     <AnimatedNumber value={x.value} format={x.f} variant="subheading" color={colors.white} numberOfLines={1} />
                     <Text variant="caption" color="rgba(255,255,255,0.8)">
@@ -252,8 +284,47 @@ export default function Dashboard() {
             </Animated.View>
           ) : null}
 
+          {settings.shiftsEnabled && data ? (
+            <Animated.View entering={enterItem(1)}>
+              <PressableScale onPress={() => router.push('/drawer')} accessibilityLabel="Cash drawer">
+                <Clay rounded="xl" style={styles.drawer}>
+                  <IconBlob
+                    name={data.drawer ? 'cash-register' : 'cash-lock'}
+                    color={data.drawer ? colors.success : colors.muted}
+                    soft={data.drawer ? colors.successSoft : colors.sunken}
+                    size={44}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text variant="caption" tone="muted">
+                      {data.drawer ? `Cash drawer · ${data.drawer.shift.number}` : 'Cash drawer closed'}
+                    </Text>
+                    <Text variant="bodyStrong">{data.drawer ? `${fmt(data.drawer.expectedCash)} expected` : 'Open a shift to start counting'}</Text>
+                  </View>
+                  <Icon name="chevron-right" color={colors.faint} />
+                </Clay>
+              </PressableScale>
+            </Animated.View>
+          ) : null}
+
+          {backupStale ? (
+            <Animated.View entering={enterItem(1)}>
+              <PressableScale onPress={() => router.push('/export')} accessibilityLabel="Back up your data">
+                <Clay rounded="xl" color={colors.warningSoft} style={styles.drawer}>
+                  <IconBlob name="cloud-alert" color={colors.warning} soft="rgba(255,255,255,0.6)" size={44} />
+                  <View style={{ flex: 1 }}>
+                    <Text variant="bodyStrong">Back up your data</Text>
+                    <Text variant="caption" tone="muted">
+                      {settings.lastBackupAt ? 'Last backup was more than a week ago.' : 'Your data is only on this phone. Save a copy.'}
+                    </Text>
+                  </View>
+                  <Icon name="chevron-right" color={colors.faint} />
+                </Clay>
+              </PressableScale>
+            </Animated.View>
+          ) : null}
+
           <View style={styles.actions}>
-            {actions.map((a, i) => (
+            {actions.filter((a) => !a.perm || staff.can(a.perm)).map((a, i) => (
               <Animated.View key={a.label} entering={enterItem(i + 1)} style={styles.actionWrap}>
                 <PressableScale onPress={a.onPress} haptic accessibilityLabel={a.label}>
                   <Clay rounded="lg" style={styles.action}>
@@ -434,6 +505,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   actionWrap: { flexBasis: '46%', flexGrow: 1 },
   action: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
+  drawer: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
   balance: { padding: space.md, gap: 2 },
   meterTrack: { height: 8, borderRadius: 4, backgroundColor: colors.sunken, overflow: 'hidden' },
   meterFill: { height: 8, borderRadius: 4, backgroundColor: colors.primary },

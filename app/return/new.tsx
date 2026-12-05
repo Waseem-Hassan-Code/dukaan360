@@ -37,12 +37,13 @@ import { customerWord } from '@/lib/business';
 import { newLineKey, priceFor } from '@/lib/cart';
 import { formatMoney, formatQty, moneyToInput, parseMoney, roundQty } from '@/lib/money';
 import { toCartProduct } from '@/db/types';
+import { Guard } from '@/components/staff/Guard';
 
 type Line = ReturnLineInput & { key: string; max: number | null };
 
 const REASONS = ['Damaged', 'Expired', 'Wrong item', 'Not needed', 'Quality issue'];
 
-export default function NewReturn() {
+function NewReturnInner() {
   const params = useLocalSearchParams<{ saleId?: string; purchaseId?: string; side?: ReturnSide }>();
   const saleId = params.saleId ? Number(params.saleId) : null;
   const purchaseId = params.purchaseId ? Number(params.purchaseId) : null;
@@ -393,3 +394,11 @@ const styles = StyleSheet.create({
     boxShadow: shadows.float,
   },
 });
+
+export default function NewReturn() {
+  return (
+    <Guard perm="returns" title="Return">
+      <NewReturnInner />
+    </Guard>
+  );
+}

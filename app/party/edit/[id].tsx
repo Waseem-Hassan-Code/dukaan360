@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, enterItem, enterUp, radius, shadows, space } from '@/theme';
-import { Backdrop, Chip, Clay, ClayButton, Field, Header, IconButton, Row, Segmented, Text, useToast } from '@/components/ui';
+import { Backdrop, Chip, Clay, ClayButton, Field, Header, IconButton, Row, Segmented, Text, useToast, useConfirm } from '@/components/ui';
 import { useDb, useQuery } from '@/db/hooks';
 import { createParty, getParty, listAreas, removeParty, updateParty } from '@/db/parties';
 import type { PartyKind } from '@/db/types';
@@ -12,14 +12,16 @@ import { useSettings } from '@/state/settings';
 import { successFeedback, warningFeedback } from '@/state/feedback';
 import { customerWord } from '@/lib/business';
 import { moneyToInput, parseMoney } from '@/lib/money';
+import { Guard } from '@/components/staff/Guard';
 
 type OpeningSide = 'they_owe' | 'we_owe';
 
-export default function PartyEditor() {
+function PartyEditorInner() {
   const params = useLocalSearchParams<{ id: string; kind?: PartyKind }>();
   const isNew = params.id === 'new';
   const partyId = isNew ? null : Number(params.id);
   const db = useDb();
+  const confirm = useConfirm();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { settings, money } = useSettings();
@@ -102,22 +104,22 @@ export default function PartyEditor() {
 
   const remove = () => {
     if (!partyId) return;
-    Alert.alert('Remove this account?', 'Accounts with history are archived so old bills stay complete.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            const r = await removeParty(db, partyId);
-            toast.show(r === 'archived' ? 'Account archived' : 'Account deleted', 'info');
-            router.dismissTo('/parties');
-          } catch (err) {
-            toast.show(err instanceof Error ? err.message : 'Could not remove', 'warning');
-          }
-        },
-      },
-    ]);
+    confirm({
+      title: 'Remove this account?',
+      message: 'Accounts with history are archived so old bills stay complete.',
+      confirmLabel: 'Remove',
+      tone: 'danger',
+      icon: 'account-remove-outline',
+    }).then(async (ok) => {
+      if (!ok) return;
+      try {
+        const r = await removeParty(db, partyId);
+        toast.show(r === 'archived' ? 'Account archived' : 'Account deleted', 'info');
+        router.dismissTo('/parties');
+      } catch (err) {
+        toast.show(err instanceof Error ? err.message : 'Could not remove', 'warning');
+      }
+    });
   };
 
   return (
@@ -241,3 +243,11 @@ const styles = StyleSheet.create({
     boxShadow: shadows.float,
   },
 });
+
+export default function PartyEditor() {
+  return (
+    <Guard perm="accountsEdit" title="Account">
+      <PartyEditorInner />
+    </Guard>
+  );
+}
