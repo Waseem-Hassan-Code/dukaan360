@@ -5,7 +5,8 @@ import { alpha, colors, radius, shadows, space, SPRING } from '@/theme';
 import { Icon, PressableScale, Text } from '@/components/ui';
 import { formatMoney, formatQty, type MoneyFormat } from '@/lib/money';
 import { priceFor, type SaleKind } from '@/lib/cart';
-import { toCartProduct, type Product } from '@/db/types';
+import { toCartProduct, type Product, type ProductPack } from '@/db/types';
+import { formatPackQty } from '@/lib/packs';
 
 function initials(name: string): string {
   const words = name
@@ -22,6 +23,7 @@ export const ProductTile = memo(function ProductTile({
   inCart,
   onAdd,
   onLongPress,
+  onAddPack,
 }: {
   product: Product;
   kind: SaleKind;
@@ -29,7 +31,10 @@ export const ProductTile = memo(function ProductTile({
   inCart: number;
   onAdd: (p: Product) => void;
   onLongPress?: (p: Product) => void;
+  /** Adds a whole pack (the biggest one) in one tap. */
+  onAddPack?: (p: Product, pack: ProductPack) => void;
 }) {
+  const bigPack = product.packs.length ? product.packs[product.packs.length - 1] : null;
   const accent = product.categoryColor ?? colors.primary;
   const { price, tier } = priceFor(toCartProduct(product), kind, Math.max(1, inCart));
   const out = product.trackStock && product.stockQty <= 0;
@@ -74,8 +79,27 @@ export const ProductTile = memo(function ProductTile({
         </View>
         {product.trackStock ? (
           <Text variant="caption" tone={out ? 'danger' : low ? 'warning' : 'muted'} numberOfLines={1}>
-            {out ? 'Out of stock' : `${formatQty(product.stockQty)} ${product.unit} left`}
+            {out ? 'Out of stock' : `${formatPackQty(product.stockQty, product.unit, product.packs, formatQty)} left`}
           </Text>
+        ) : null}
+        {bigPack && onAddPack ? (
+          <PressableScale
+            pressedScale={0.9}
+            haptic
+            accessibilityLabel={`Add one ${bigPack.name} of ${product.name}`}
+            onPress={() => {
+              pop.value = withSequence(withTiming(1.25, { duration: 90 }), withSpring(1, SPRING.pop));
+              onAddPack(product, bigPack);
+            }}
+            hitSlop={6}
+          >
+            <View style={[styles.packBtn, { backgroundColor: alpha(colors.teal, 0.14) }]}>
+              <Icon name="package-variant-closed" size={14} color={colors.tealDeep} />
+              <Text variant="caption" color={colors.tealDeep} style={{ fontWeight: '800' }} numberOfLines={1}>
+                + {bigPack.name} ({formatQty(bigPack.factor)})
+              </Text>
+            </View>
+          </PressableScale>
         ) : null}
       </View>
     </PressableScale>
@@ -94,6 +118,7 @@ const styles = StyleSheet.create({
     boxShadow: shadows.raised,
   },
   top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  packBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.pill },
   avatar: {
     width: 40,
     height: 40,

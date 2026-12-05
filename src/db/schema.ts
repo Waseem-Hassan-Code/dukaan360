@@ -92,15 +92,253 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS sale_items_sale ON sale_items(sale_id);
   CREATE INDEX IF NOT EXISTS sale_items_product ON sale_items(product_id);
   `,
+  // v2: customers and suppliers with a running credit ledger, credit sales, purchases
+  `
+  CREATE TABLE IF NOT EXISTS parties (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    phone TEXT,
+    address TEXT,
+    kind TEXT NOT NULL CHECK (kind IN ('customer','supplier','both')),
+    price_tier TEXT NOT NULL DEFAULT 'retail' CHECK (price_tier IN ('retail','wholesale')),
+    credit_limit INTEGER,
+    note TEXT,
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS parties_name ON parties(name COLLATE NOCASE);
+
+  -- amount > 0 means the party owes us more (receivable), < 0 means we owe them more (payable).
+  CREATE TABLE IF NOT EXISTS party_ledger (
+    id INTEGER PRIMARY KEY,
+    party_id INTEGER NOT NULL REFERENCES parties(id) ON DELETE CASCADE,
+    type TEXT NOT NULL CHECK (type IN ('opening','sale','purchase','payment_in','payment_out','adjustment')),
+    amount INTEGER NOT NULL,
+    method TEXT,
+    ref_type TEXT,
+    ref_id INTEGER,
+    note TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS party_ledger_party ON party_ledger(party_id, created_at);
+  CREATE INDEX IF NOT EXISTS party_ledger_created ON party_ledger(created_at);
+
+  ALTER TABLE sales ADD COLUMN party_id INTEGER REFERENCES parties(id) ON DELETE SET NULL;
+  ALTER TABLE sales ADD COLUMN previous_balance INTEGER;
+  ALTER TABLE sales ADD COLUMN balance_after INTEGER;
+  CREATE INDEX IF NOT EXISTS sales_party ON sales(party_id);
+
+  CREATE TABLE IF NOT EXISTS purchases (
+    id INTEGER PRIMARY KEY,
+    number TEXT NOT NULL UNIQUE,
+    party_id INTEGER NOT NULL REFERENCES parties(id),
+    supplier_ref TEXT,
+    subtotal INTEGER NOT NULL,
+    discount INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    paid INTEGER NOT NULL,
+    payment_method TEXT NOT NULL,
+    previous_balance INTEGER NOT NULL,
+    balance_after INTEGER NOT NULL,
+    item_count REAL NOT NULL,
+    note TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS purchases_created ON purchases(created_at);
+  CREATE INDEX IF NOT EXISTS purchases_party ON purchases(party_id);
+
+  CREATE TABLE IF NOT EXISTS purchase_items (
+    id INTEGER PRIMARY KEY,
+    purchase_id INTEGER NOT NULL REFERENCES purchases(id) ON DELETE CASCADE,
+    product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    qty REAL NOT NULL,
+    unit_cost INTEGER NOT NULL,
+    total INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS purchase_items_purchase ON purchase_items(purchase_id);
+  `,
+  // v3: returns (credit/debit notes), quotations and orders, areas/routes for accounts.
+  // party_ledger is rebuilt to allow the two return entry types (SQLite can't alter a CHECK).
+  `
+  CREATE TABLE party_ledger_v3 (
+    id INTEGER PRIMARY KEY,
+    party_id INTEGER NOT NULL REFERENCES parties(id) ON DELETE CASCADE,
+    type TEXT NOT NULL CHECK (type IN ('opening','sale','purchase','payment_in','payment_out','adjustment','sale_return','purchase_return')),
+    amount INTEGER NOT NULL,
+    method TEXT,
+    ref_type TEXT,
+    ref_id INTEGER,
+    note TEXT,
+    created_at TEXT NOT NULL
+  );
+  INSERT INTO party_ledger_v3 (id, party_id, type, amount, method, ref_type, ref_id, note, created_at)
+    SELECT id, party_id, type, amount, method, ref_type, ref_id, note, created_at FROM party_ledger;
+  DROP TABLE party_ledger;
+  ALTER TABLE party_ledger_v3 RENAME TO party_ledger;
+  CREATE INDEX IF NOT EXISTS party_ledger_party ON party_ledger(party_id, created_at);
+  CREATE INDEX IF NOT EXISTS party_ledger_created ON party_ledger(created_at);
+
+  ALTER TABLE parties ADD COLUMN area TEXT;
+  CREATE INDEX IF NOT EXISTS parties_area ON parties(area);
+
+  CREATE TABLE IF NOT EXISTS returns (
+    id INTEGER PRIMARY KEY,
+    number TEXT NOT NULL UNIQUE,
+    side TEXT NOT NULL CHECK (side IN ('sale','purchase')),
+    sale_id INTEGER REFERENCES sales(id) ON DELETE SET NULL,
+    purchase_id INTEGER REFERENCES purchases(id) ON DELETE SET NULL,
+    party_id INTEGER REFERENCES parties(id),
+    total INTEGER NOT NULL,
+    tax INTEGER NOT NULL DEFAULT 0,
+    cost INTEGER NOT NULL DEFAULT 0,
+    refunded INTEGER NOT NULL DEFAULT 0,
+    refund_method TEXT,
+    item_count REAL NOT NULL,
+    reason TEXT,
+    note TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS returns_created ON returns(created_at);
+  CREATE INDEX IF NOT EXISTS returns_sale ON returns(sale_id);
+  CREATE INDEX IF NOT EXISTS returns_purchase ON returns(purchase_id);
+
+  CREATE TABLE IF NOT EXISTS return_items (
+    id INTEGER PRIMARY KEY,
+    return_id INTEGER NOT NULL REFERENCES returns(id) ON DELETE CASCADE,
+    source_item_id INTEGER,
+    product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    qty REAL NOT NULL,
+    unit_price INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    tax INTEGER NOT NULL DEFAULT 0,
+    cost_price INTEGER NOT NULL DEFAULT 0,
+    restock INTEGER NOT NULL DEFAULT 1
+  );
+  CREATE INDEX IF NOT EXISTS return_items_return ON return_items(return_id);
+  CREATE INDEX IF NOT EXISTS return_items_source ON return_items(source_item_id);
+
+  CREATE TABLE IF NOT EXISTS orders (
+    id INTEGER PRIMARY KEY,
+    number TEXT NOT NULL UNIQUE,
+    type TEXT NOT NULL CHECK (type IN ('quote','order')),
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','delivered','cancelled')),
+    party_id INTEGER REFERENCES parties(id),
+    customer_name TEXT,
+    area TEXT,
+    kind TEXT NOT NULL CHECK (kind IN ('retail','wholesale')),
+    subtotal INTEGER NOT NULL,
+    discount INTEGER NOT NULL,
+    tax INTEGER NOT NULL,
+    total INTEGER NOT NULL,
+    item_count REAL NOT NULL,
+    note TEXT,
+    due_date TEXT,
+    sale_id INTEGER REFERENCES sales(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS orders_status ON orders(type, status, created_at);
+  CREATE INDEX IF NOT EXISTS orders_party ON orders(party_id);
+
+  CREATE TABLE IF NOT EXISTS order_items (
+    id INTEGER PRIMARY KEY,
+    order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+    name TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    qty REAL NOT NULL,
+    unit_price INTEGER NOT NULL,
+    discount INTEGER NOT NULL DEFAULT 0,
+    tax_rate INTEGER NOT NULL DEFAULT 0,
+    total INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS order_items_order ON order_items(order_id);
+
+  ALTER TABLE sales ADD COLUMN order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL;
+  `,
+  // v4: pack/carton units, batches with expiry dates, stock count sessions.
+  `
+  CREATE TABLE IF NOT EXISTS product_packs (
+    id INTEGER PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    factor REAL NOT NULL CHECK (factor > 0),
+    barcode TEXT,
+    retail_price INTEGER,
+    wholesale_price INTEGER,
+    sort INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS product_packs_barcode ON product_packs(barcode) WHERE barcode IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS product_packs_product ON product_packs(product_id);
+
+  ALTER TABLE products ADD COLUMN track_expiry INTEGER NOT NULL DEFAULT 0;
+
+  CREATE TABLE IF NOT EXISTS product_batches (
+    id INTEGER PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    batch_no TEXT,
+    expiry_date TEXT,
+    qty_received REAL NOT NULL,
+    qty_left REAL NOT NULL,
+    unit_cost INTEGER NOT NULL DEFAULT 0,
+    purchase_id INTEGER REFERENCES purchases(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS product_batches_product ON product_batches(product_id, expiry_date);
+  CREATE INDEX IF NOT EXISTS product_batches_expiry ON product_batches(expiry_date);
+
+  ALTER TABLE sale_items ADD COLUMN pack_id INTEGER;
+  ALTER TABLE sale_items ADD COLUMN factor REAL NOT NULL DEFAULT 1;
+  ALTER TABLE purchase_items ADD COLUMN pack_id INTEGER;
+  ALTER TABLE purchase_items ADD COLUMN factor REAL NOT NULL DEFAULT 1;
+  ALTER TABLE purchase_items ADD COLUMN batch_no TEXT;
+  ALTER TABLE purchase_items ADD COLUMN expiry_date TEXT;
+  ALTER TABLE return_items ADD COLUMN factor REAL NOT NULL DEFAULT 1;
+  ALTER TABLE order_items ADD COLUMN pack_id INTEGER;
+  ALTER TABLE order_items ADD COLUMN factor REAL NOT NULL DEFAULT 1;
+
+  CREATE TABLE IF NOT EXISTS stock_counts (
+    id INTEGER PRIMARY KEY,
+    number TEXT NOT NULL UNIQUE,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','applied','discarded')),
+    category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    note TEXT,
+    items_counted INTEGER NOT NULL DEFAULT 0,
+    variance_qty REAL NOT NULL DEFAULT 0,
+    variance_value INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    applied_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS stock_counts_status ON stock_counts(status, created_at);
+
+  CREATE TABLE IF NOT EXISTS stock_count_items (
+    id INTEGER PRIMARY KEY,
+    count_id INTEGER NOT NULL REFERENCES stock_counts(id) ON DELETE CASCADE,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    counted REAL NOT NULL,
+    expected REAL,
+    cost_price INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL,
+    UNIQUE (count_id, product_id)
+  );
+  CREATE INDEX IF NOT EXISTS stock_count_items_count ON stock_count_items(count_id);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;
 
-export async function migrate(db: Db): Promise<void> {
+/** Applies pending migrations. `target` is only for tests (stop at an older version). */
+export async function migrate(db: Db, target: number = MIGRATIONS.length): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
   let version = row?.user_version ?? 0;
-  while (version < MIGRATIONS.length) {
+  while (version < Math.min(target, MIGRATIONS.length)) {
     const sql = MIGRATIONS[version];
     const next = version + 1;
     await db.withTransactionAsync(async () => {

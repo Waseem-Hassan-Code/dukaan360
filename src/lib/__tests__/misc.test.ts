@@ -101,6 +101,10 @@ test('receipt HTML escapes and includes totals', () => {
       note: null,
       itemCount: 2,
       createdAt: '2026-12-03T10:00:00.000Z',
+      partyId: null,
+      partyName: null,
+      previousBalance: null,
+      balanceAfter: null,
       items: [
         {
           id: 1,

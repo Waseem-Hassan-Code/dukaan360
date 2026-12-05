@@ -3,7 +3,7 @@ import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'r
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { coloredShadow, colors, radius, shadows, space, SPRING } from '@/theme';
-import { Icon, PressableScale, Text, type IconName } from '@/components/ui';
+import { Icon, PressableScale, Sheen, Text, type IconName } from '@/components/ui';
 import { useCart } from '@/state/cart';
 import { tapFeedback } from '@/state/feedback';
 
@@ -16,12 +16,13 @@ export type TabBarProps = {
   };
 };
 
+/** Tabs shown in the bar, in order. Other tab routes (settings) are reachable but not shown. */
 const TABS: Record<string, { label: string; icon: IconName; active: IconName }> = {
   index: { label: 'Home', icon: 'view-dashboard-outline', active: 'view-dashboard' },
+  parties: { label: 'Ledger', icon: 'book-account-outline', active: 'book-account' },
   sell: { label: 'Sell', icon: 'cash-register', active: 'cash-register' },
   products: { label: 'Stock', icon: 'package-variant-closed', active: 'package-variant' },
-  sales: { label: 'Sales', icon: 'receipt-text-outline', active: 'receipt-text' },
-  settings: { label: 'More', icon: 'cog-outline', active: 'cog' },
+  sales: { label: 'Activity', icon: 'receipt-text-outline', active: 'receipt-text' },
 };
 
 /**
@@ -34,14 +35,17 @@ export function ClayTabBar({ state, navigation }: TabBarProps) {
   const [barW, setBarW] = useState(0);
   const { totals } = useCart();
   const count = totals.lineCount;
-  const n = state.routes.length;
+  const routes = state.routes.filter((r) => TABS[r.name]);
+  const activeName = state.routes[state.index]?.name;
+  const activeIndex = routes.findIndex((r) => r.name === activeName);
+  const n = routes.length;
   const itemW = barW > 0 ? (barW - space.sm * 2) / n : 0;
   const x = useSharedValue(0);
   const badgeScale = useSharedValue(1);
 
   useEffect(() => {
-    x.value = withSpring(state.index * itemW, SPRING.snappy);
-  }, [state.index, itemW, x]);
+    if (activeIndex >= 0) x.value = withSpring(activeIndex * itemW, SPRING.snappy);
+  }, [activeIndex, itemW, x]);
 
   useEffect(() => {
     if (count > 0) badgeScale.value = withSequence(withTiming(1.35, { duration: 120 }), withSpring(1, SPRING.pop));
@@ -49,7 +53,7 @@ export function ClayTabBar({ state, navigation }: TabBarProps) {
 
   const puck = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
   const badge = useAnimatedStyle(() => ({ transform: [{ scale: badgeScale.value }] }));
-  const sellActive = state.routes[state.index]?.name === 'sell';
+  const sellActive = activeName === 'sell';
 
   return (
     <View
@@ -60,12 +64,13 @@ export function ClayTabBar({ state, navigation }: TabBarProps) {
         style={[styles.bar, { width: Math.min(width - space.lg * 2, 560) }]}
         onLayout={(e: LayoutChangeEvent) => setBarW(e.nativeEvent.layout.width)}
       >
-        {itemW > 0 && !sellActive ? (
+        <Sheen rounded="xl" />
+        {itemW > 0 && !sellActive && activeIndex >= 0 ? (
           <Animated.View style={[styles.puck, { width: itemW - 8 }, puck]} />
         ) : null}
-        {state.routes.map((route, i) => {
-          const meta = TABS[route.name] ?? { label: route.name, icon: 'circle-outline', active: 'circle' };
-          const focused = state.index === i;
+        {routes.map((route) => {
+          const meta = TABS[route.name];
+          const focused = route.name === activeName;
           const onPress = () => {
             const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
             if (!focused && !event.defaultPrevented) {
@@ -127,7 +132,7 @@ const styles = StyleSheet.create({
     height: 72,
     paddingHorizontal: space.sm,
     borderRadius: radius.xl,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.glassStrong,
     boxShadow: shadows.float,
   },
   puck: {

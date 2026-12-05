@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, enterItem, enterUp, radius, shadows, space } from '@/theme';
 import {
+  Backdrop,
   Badge,
   Chip,
   Clay,
@@ -21,22 +22,27 @@ import {
 } from '@/components/ui';
 import { BarcodeView } from '@/components/BarcodeView';
 import { StockAdjustSheet } from '@/components/products/StockAdjustSheet';
+import { PackEditor, packDrafts, parsePackDrafts, scanTarget, type PackDraft } from '@/components/products/PackEditor';
+import { BatchSection } from '@/components/products/BatchSection';
 import { useDb, useQuery } from '@/db/hooks';
 import { createProduct, getProduct, listMovements, nextInternalBarcode, removeProduct, updateProduct } from '@/db/products';
 import { createCategory, listCategories } from '@/db/categories';
 import { UNITS, type ProductInput, type StockReason } from '@/db/types';
 import { useSettings } from '@/state/settings';
 import { takeScan } from '@/state/scanBus';
+import { queueLabels } from '@/state/labelQueue';
 import { successFeedback, warningFeedback } from '@/state/feedback';
-import { barcodeKind, cleanScan } from '@/lib/barcode';
+import { barcodeKind, cleanScan, internalEan13, internalSequence } from '@/lib/barcode';
 import { formatMoney, formatPercent, formatQty, moneyToInput, parseMoney, parseQty } from '@/lib/money';
 import { formatDateTime } from '@/lib/dates';
+import { formatPackQty } from '@/lib/packs';
+import { parseExpiryInput } from '@/lib/expiry';
 
 const REASON_LABEL: Record<StockReason, string> = {
   opening: 'Opening stock',
   sale: 'Sold',
   received: 'Received',
-  damaged: 'Damaged',
+  damaged: 'Damaged / expired',
   count: 'Stock count',
   returned: 'Returned',
   adjustment: 'Correction',
@@ -57,6 +63,10 @@ type Form = {
   trackStock: boolean;
   opening: string;
   reorder: string;
+  trackExpiry: boolean;
+  openingBatch: string;
+  openingExpiry: string;
+  packs: PackDraft[];
 };
 
 const EMPTY: Form = {
@@ -74,6 +84,10 @@ const EMPTY: Form = {
   trackStock: true,
   opening: '',
   reorder: '',
+  trackExpiry: false,
+  openingBatch: '',
+  openingExpiry: '',
+  packs: [],
 };
 
 export default function ProductEditor() {
@@ -90,6 +104,8 @@ export default function ProductEditor() {
   const [stockOpen, setStockOpen] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
   const [catName, setCatName] = useState('');
+  const packsRef = useRef<PackDraft[]>([]);
+  packsRef.current = form.packs;
 
   const { data: product } = useQuery(
     (d) => (productId ? getProduct(d, productId) : Promise.resolve(null)),
@@ -123,6 +139,10 @@ export default function ProductEditor() {
       trackStock: product.trackStock,
       opening: '',
       reorder: product.reorderLevel ? String(product.reorderLevel) : '',
+      trackExpiry: product.trackExpiry,
+      openingBatch: '',
+      openingExpiry: '',
+      packs: packDrafts(product.packs, settings.decimals),
     });
   }, [product, loadedId, settings.decimals]);
 
@@ -131,6 +151,15 @@ export default function ProductEditor() {
     useCallback(() => {
       const code = takeScan('product');
       if (code) setForm((f) => ({ ...f, barcode: cleanScan(code) }));
+      // A pack's barcode coming back from the scanner (read outside the state updater: takeScan clears it).
+      for (const k of packsRef.current) {
+        const c = takeScan(scanTarget(k.key));
+        if (c) {
+          const packCode = cleanScan(c);
+          setForm((f) => ({ ...f, packs: f.packs.map((x) => (x.key === k.key ? { ...x, barcode: packCode } : x)) }));
+          break;
+        }
+      }
     }, []),
   );
 
@@ -150,6 +179,18 @@ export default function ProductEditor() {
     set('barcode', await nextInternalBarcode(db));
   };
 
+  /** In-store code for a pack, skipping codes already typed on this form. */
+  const generatePack = async (key: string) => {
+    let code = await nextInternalBarcode(db);
+    const taken = new Set([form.barcode, ...form.packs.map((k) => k.barcode)].filter(Boolean));
+    let n = internalSequence(code) ?? 0;
+    while (taken.has(code)) {
+      n += 1;
+      code = internalEan13(n);
+    }
+    setForm((f) => ({ ...f, packs: f.packs.map((x) => (x.key === key ? { ...x, barcode: code } : x)) }));
+  };
+
   const save = async () => {
     const e: Partial<Record<keyof Form, string>> = {};
     const retail = parseMoney(form.retail);
@@ -167,9 +208,17 @@ export default function ProductEditor() {
     if (opening == null) e.opening = 'Enter a valid quantity';
     if (reorder == null || reorder < 0) e.reorder = 'Enter a valid quantity';
     if (form.customTax && (tax == null || tax < 0 || tax > 100)) e.taxRate = 'Enter 0–100';
+    const openingExpiry = form.openingExpiry.trim() ? parseExpiryInput(form.openingExpiry) : null;
+    if (form.openingExpiry.trim() && !openingExpiry) e.openingExpiry = 'Like 31/03/2027 or 03/2027';
     if (Object.keys(e).length) {
       warningFeedback();
       setErrors(e);
+      return;
+    }
+    const packsParsed = parsePackDrafts(form.packs);
+    if ('error' in packsParsed) {
+      warningFeedback();
+      toast.show(packsParsed.error, 'danger');
       return;
     }
     const input: ProductInput = {
@@ -185,17 +234,22 @@ export default function ProductEditor() {
       taxRate: form.customTax ? Math.round((tax ?? 0) * 100) : null,
       trackStock: form.trackStock,
       reorderLevel: reorder ?? 0,
+      trackExpiry: form.trackStock && form.trackExpiry,
     };
     setSaving(true);
     try {
-      if (isNew) await createProduct(db, input, opening ?? 0);
-      else if (productId) await updateProduct(db, productId, input);
+      const batch =
+        form.trackExpiry && (form.openingBatch.trim() || openingExpiry)
+          ? { batchNo: form.openingBatch.trim() || null, expiryDate: openingExpiry }
+          : null;
+      if (isNew) await createProduct(db, input, opening ?? 0, packsParsed.packs, batch);
+      else if (productId) await updateProduct(db, productId, input, packsParsed.packs);
       successFeedback();
       toast.show(isNew ? 'Product added' : 'Product saved');
       router.back();
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Could not save';
-      if (/barcode/i.test(msg)) setErrors({ barcode: msg });
+      if (/barcode/i.test(msg) && !/pack|carton|box|uses barcode \d/i.test(msg)) setErrors({ barcode: msg });
       else toast.show(msg, 'danger');
       warningFeedback();
     } finally {
@@ -232,6 +286,7 @@ export default function ProductEditor() {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Backdrop />
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + 120 }]}
         keyboardShouldPersistTaps="handled"
@@ -254,11 +309,34 @@ export default function ProductEditor() {
                   <Text variant="title">
                     {product.trackStock ? `${formatQty(product.stockQty)} ${product.unit}` : 'Not tracked'}
                   </Text>
+                  {product.trackStock && product.packs.length > 0 && product.stockQty > 0 ? (
+                    <Text variant="caption" tone="muted">
+                      = {formatPackQty(product.stockQty, product.unit, product.packs, formatQty)}
+                    </Text>
+                  ) : null}
                 </View>
                 {product.trackStock ? (
                   <ClayButton label="Adjust" icon="swap-vertical" variant="neutral" size="sm" onPress={() => setStockOpen(true)} />
                 ) : null}
               </Row>
+              <Row style={{ flexWrap: 'wrap' }}>
+                <ClayButton
+                  label="Print labels"
+                  icon="tag-multiple-outline"
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => {
+                    queueLabels([{ productId: product.id, packId: null, copies: 1 }]);
+                    router.push('/labels');
+                  }}
+                />
+              </Row>
+              {product.trackExpiry ? (
+                <>
+                  <Divider />
+                  <BatchSection product={product} />
+                </>
+              ) : null}
               {product.trackStock && product.stockQty <= product.reorderLevel ? (
                 <Badge label={product.stockQty <= 0 ? 'Out of stock' : 'Below reorder level'} tone={product.stockQty <= 0 ? 'danger' : 'warning'} icon="alert" />
               ) : null}
@@ -394,6 +472,26 @@ export default function ProductEditor() {
 
         <Animated.View entering={enterItem(3)}>
           <Clay rounded="xl" style={styles.card}>
+            <View>
+              <Text variant="subheading">Cartons & packs</Text>
+              <Text variant="caption" tone="muted">
+                Sell or buy a carton, box or dozen of this {form.unit} in one go. Stock is still counted in {form.unit}.
+              </Text>
+            </View>
+            <PackEditor
+              drafts={form.packs}
+              onChange={(packs) => set('packs', packs)}
+              unit={form.unit}
+              retail={form.retail}
+              wholesale={form.wholesale}
+              money={money}
+              onGenerate={generatePack}
+            />
+          </Clay>
+        </Animated.View>
+
+        <Animated.View entering={enterItem(4)}>
+          <Clay rounded="xl" style={styles.card}>
             <Row>
               <View style={{ flex: 1 }}>
                 <Text variant="subheading">Track stock</Text>
@@ -410,6 +508,34 @@ export default function ProductEditor() {
                 ) : null}
                 <Field containerStyle={{ flex: 1 }} label="Reorder at" value={form.reorder} onChangeText={(t) => set('reorder', t)} keyboardType="decimal-pad" suffix={form.unit} error={errors.reorder} placeholder="0" hint="Alert when stock falls to this" />
               </Row>
+            ) : null}
+            {form.trackStock ? (
+              <>
+                <Divider />
+                <Row>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="bodyStrong">Batches & expiry dates</Text>
+                    <Text variant="caption" tone="muted">
+                      For food, medicine and cosmetics. Asks for the batch and expiry on purchases and sells the oldest first.
+                    </Text>
+                  </View>
+                  <ClaySwitch value={form.trackExpiry} onChange={(v) => set('trackExpiry', v)} accessibilityLabel="Track batches and expiry dates" />
+                </Row>
+                {isNew && form.trackExpiry && form.opening.trim() ? (
+                  <Row style={{ alignItems: 'flex-start' }}>
+                    <Field containerStyle={{ flex: 1 }} label="Opening batch no." value={form.openingBatch} onChangeText={(t) => set('openingBatch', t)} autoCapitalize="characters" placeholder="Optional" />
+                    <Field
+                      containerStyle={{ flex: 1.2 }}
+                      label="Expiry"
+                      value={form.openingExpiry}
+                      onChangeText={(t) => set('openingExpiry', t)}
+                      placeholder="DD/MM/YYYY"
+                      keyboardType="numbers-and-punctuation"
+                      error={errors.openingExpiry}
+                    />
+                  </Row>
+                ) : null}
+              </>
             ) : null}
           </Clay>
         </Animated.View>
@@ -444,7 +570,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     paddingHorizontal: space.lg,
     paddingTop: space.md,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.glassStrong,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     boxShadow: shadows.float,

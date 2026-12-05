@@ -30,6 +30,10 @@ export async function seedSampleData(db: Db, currency: string): Promise<number> 
         reorderLevel: p.reorder,
       },
       p.stock,
+      // Bulk items also come by the carton, to try pack selling.
+      p.unit === 'pc' && p.wholesaleMinQty >= 6
+        ? [{ name: 'Carton', factor: p.wholesaleMinQty * 2, barcode: null, retailPrice: null, wholesalePrice: null }]
+        : [],
     );
     added += 1;
   }

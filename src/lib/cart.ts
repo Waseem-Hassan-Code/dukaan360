@@ -1,4 +1,5 @@
 import { allocate, multiply, percentOf, roundMoney, roundQty, type Money } from './money';
+import type { CartPack } from './packs';
 
 export type SaleKind = 'retail' | 'wholesale';
 export type TaxMode = 'exclusive' | 'inclusive';
@@ -20,6 +21,14 @@ export type CartProduct = {
   taxRate: number | null;
   trackStock: boolean;
   stockQty: number;
+  /** Set when sold by the pack (carton, box): prices, cost and stock above are per pack. */
+  packId?: number | null;
+  /** Base units in one of this line's units (1 for the base unit). */
+  factor?: number;
+  /** Packs the product can also be sold in. */
+  packs?: CartPack[];
+  /** Base-unit snapshot when this is a pack. */
+  base?: CartProduct;
 };
 
 export type CartLine = {
@@ -30,12 +39,26 @@ export type CartLine = {
   discount: Discount | null;
 };
 
+/** The credit account a sale is charged to. */
+export type CartParty = {
+  id: number;
+  name: string;
+  phone: string | null;
+  priceTier: SaleKind;
+  creditLimit: Money | null;
+};
+
 export type CartState = {
   lines: CartLine[];
   kind: SaleKind;
   discount: Discount | null;
+  /** Walk-in customer's name for the receipt (no account). */
   customerName: string;
   note: string;
+  /** Credit account; null = walk-in sale paid in full. */
+  party?: CartParty | null;
+  /** The quotation/order this cart is delivering, if it came from one. */
+  orderRef?: { id: number; number: string; type: 'quote' | 'order' } | null;
 };
 
 export type PricingSettings = {
@@ -53,6 +76,9 @@ export type ComputedLine = {
   barcode: string | null;
   unit: string;
   qty: number;
+  packId: number | null;
+  /** Base units per unit of this line; stock moves by qty × factor. */
+  factor: number;
   tier: PriceTier;
   unitPrice: Money;
   /** qty × unit price */
@@ -89,7 +115,7 @@ export type CartTotals = {
 };
 
 export function emptyCart(kind: SaleKind = 'retail'): CartState {
-  return { lines: [], kind, discount: null, customerName: '', note: '' };
+  return { lines: [], kind, discount: null, customerName: '', note: '', party: null, orderRef: null };
 }
 
 /** Which price applies for a product, sale kind and quantity. */
@@ -159,6 +185,8 @@ export function computeCart(state: CartState, s: PricingSettings): CartTotals {
       barcode: p.barcode,
       unit: p.unit,
       qty: x.qty,
+      packId: p.packId ?? null,
+      factor: p.factor && p.factor > 0 ? p.factor : 1,
       tier: x.tier,
       unitPrice: x.unitPrice,
       gross: x.gross,
@@ -202,9 +230,13 @@ export function newLineKey(): string {
   return `l${Date.now().toString(36)}${keySeq.toString(36)}`;
 }
 
-/** Adds a product, merging into an existing plain line for the same product. */
+const samePack = (a: CartProduct, b: CartProduct) => (a.packId ?? null) === (b.packId ?? null);
+
+/** Adds a product, merging into an existing plain line for the same product and unit. */
 export function addToCart(state: CartState, product: CartProduct, qty = 1): CartState {
-  const idx = state.lines.findIndex((l) => l.product.id === product.id && l.priceOverride == null && l.discount == null);
+  const idx = state.lines.findIndex(
+    (l) => l.product.id === product.id && samePack(l.product, product) && l.priceOverride == null && l.discount == null,
+  );
   if (idx >= 0) {
     const lines = state.lines.slice();
     const line = lines[idx];
@@ -223,6 +255,14 @@ export function updateLine(state: CartState, key: string, patch: Partial<Omit<Ca
     lines: state.lines
       .map((l) => (l.key === key ? { ...l, ...patch, qty: roundQty(patch.qty ?? l.qty) } : l))
       .filter((l) => l.qty > 0),
+  };
+}
+
+/** Sells a line in another unit (piece ↔ carton). Quantity stays, a custom price is dropped. */
+export function switchLineProduct(state: CartState, key: string, product: CartProduct): CartState {
+  return {
+    ...state,
+    lines: state.lines.map((l) => (l.key === key ? { ...l, product, priceOverride: null } : l)),
   };
 }
 

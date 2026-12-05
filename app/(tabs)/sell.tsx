@@ -25,6 +25,7 @@ import {
   Row,
   Segmented,
   Sheet,
+  Page,
   TAB_BAR_SPACE,
   Text,
   useToast,
@@ -32,10 +33,13 @@ import {
 import { ProductTile } from '@/components/pos/ProductTile';
 import { CartPanel } from '@/components/pos/CartPanel';
 import { CartDiscountEditor, LineEditor } from '@/components/pos/Editors';
+import { PartyPicker } from '@/components/parties/PartyBits';
+import { SaveOrderSheet } from '@/components/orders/SaveOrderSheet';
+import { customerWord } from '@/lib/business';
 import { useDb, useQuery } from '@/db/hooks';
-import { findByCode, listProducts } from '@/db/products';
+import { listProducts, lookupCode } from '@/db/products';
 import { listCategories } from '@/db/categories';
-import { toCartProduct, type Product } from '@/db/types';
+import { toCartProduct, type Product, type ProductPack } from '@/db/types';
 import { useCart } from '@/state/cart';
 import { useSettings } from '@/state/settings';
 import { scanFeedback, tapFeedback, warningFeedback } from '@/state/feedback';
@@ -58,6 +62,8 @@ export default function Sell() {
   const [editKey, setEditKey] = useState<string | null>(null);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [heldOpen, setHeldOpen] = useState(false);
+  const [customerOpen, setCustomerOpen] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
   const scannerInput = useRef<RNTextInput>(null);
   const [wedge, setWedge] = useState('');
 
@@ -79,25 +85,27 @@ export default function Sell() {
 
   const inCart = useMemo(() => {
     const m = new Map<number, number>();
-    for (const l of cart.cart.lines) m.set(l.product.id, (m.get(l.product.id) ?? 0) + l.qty);
+    // In base units, so a carton counts as its 24 pieces.
+    for (const l of cart.cart.lines) m.set(l.product.id, (m.get(l.product.id) ?? 0) + l.qty * (l.product.factor ?? 1));
     return m;
   }, [cart.cart.lines]);
 
   const addProduct = useCallback(
-    (p: Product, viaScan = false) => {
+    (p: Product, viaScan = false, pack: ProductPack | null = null) => {
       if (viaScan) scanFeedback();
       else tapFeedback();
       const already = inCart.get(p.id) ?? 0;
-      if (settings.warnOutOfStock && p.trackStock && already + 1 > p.stockQty) {
+      const adding = pack ? pack.factor : 1;
+      if (settings.warnOutOfStock && p.trackStock && already + adding > p.stockQty) {
         warningFeedback();
         toast.show(
           p.stockQty <= 0 ? `${p.name} is out of stock` : `Only ${formatQty(p.stockQty)} ${p.unit} of ${p.name} in stock`,
           'warning',
         );
       } else if (viaScan) {
-        toast.show(`Added ${p.name}`, 'success', 'barcode-scan');
+        toast.show(pack ? `Added ${pack.name} of ${p.name}` : `Added ${p.name}`, 'success', 'barcode-scan');
       }
-      cart.add(toCartProduct(p));
+      cart.add(toCartProduct(p, pack?.id ?? null));
     },
     [cart, inCart, settings.warnOutOfStock, toast],
   );
@@ -107,9 +115,9 @@ export default function Sell() {
     async (raw: string, fromWedge = false) => {
       const code = cleanScan(raw);
       if (!code) return;
-      const hit = await findByCode(db, code);
+      const hit = await lookupCode(db, code);
       if (hit) {
-        addProduct(hit, true);
+        addProduct(hit.product, true, hit.pack);
         if (!fromWedge) setSearch('');
       } else if (fromWedge) {
         warningFeedback();
@@ -155,10 +163,17 @@ export default function Sell() {
       <Animated.View entering={enterUp()} style={[styles.headerRow, { paddingTop: insets.top + space.sm }]}>
         <View style={{ flex: 1 }}>
           <Text variant="title">Sell</Text>
-          <Text variant="label" tone="muted">
+          <Text variant="label" tone="muted" numberOfLines={1}>
+            {cart.cart.party ? `${cart.cart.party.name} · ` : ''}
             {cart.cart.kind === 'wholesale' ? 'Wholesale prices' : 'Retail prices, bulk tiers apply'}
           </Text>
         </View>
+        <IconButton
+          icon={cart.cart.party ? 'account-check' : 'account-plus-outline'}
+          tint={cart.cart.party ? colors.teal : undefined}
+          accessibilityLabel="Choose customer account"
+          onPress={() => setCustomerOpen(true)}
+        />
         <IconButton
           icon="pause-circle-outline"
           accessibilityLabel={`Held sales: ${cart.held.length}`}
@@ -262,6 +277,7 @@ export default function Sell() {
             money={money}
             inCart={inCart.get(item.id) ?? 0}
             onAdd={addProduct}
+            onAddPack={(p, pack) => addProduct(p, false, pack)}
             onLongPress={(p) => router.push({ pathname: '/product/[id]', params: { id: String(p.id) } })}
           />
         </Animated.View>
@@ -287,11 +303,16 @@ export default function Sell() {
       onCharge={charge}
       onHold={hold}
       onClear={confirmClear}
+      onCustomer={() => setCustomerOpen(true)}
+      onSaveOrder={() => {
+        setCartOpen(false);
+        setSaveOpen(true);
+      }}
     />
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <Page>
       {wide ? (
         <View style={{ flex: 1, flexDirection: 'row' }}>
           <View style={{ flex: 1 }}>{grid}</View>
@@ -345,6 +366,11 @@ export default function Sell() {
         line={editingLine}
         discount={editingCartLine?.discount ?? null}
         money={money}
+        product={editingCartLine?.product ?? null}
+        kind={cart.cart.kind}
+        onSwitchUnit={(packId) => {
+          if (editKey) cart.switchUnit(editKey, packId);
+        }}
         onClose={() => setEditKey(null)}
         onRemove={() => {
           if (editKey) cart.remove(editKey);
@@ -364,6 +390,20 @@ export default function Sell() {
           cart.setDiscount(d);
           setDiscountOpen(false);
         }}
+      />
+      <SaveOrderSheet visible={saveOpen} onClose={() => setSaveOpen(false)} />
+      <PartyPicker
+        visible={customerOpen}
+        onClose={() => setCustomerOpen(false)}
+        onPick={(p) => {
+          setCustomerOpen(false);
+          cart.setParty(p ? { id: p.id, name: p.name, phone: p.phone, priceTier: p.priceTier, creditLimit: p.creditLimit } : null);
+          if (p) toast.show(`${p.name}: ${p.priceTier === 'wholesale' ? 'wholesale' : 'retail'} prices`, 'info', 'account-check');
+        }}
+        kind="customer"
+        money={money}
+        allowWalkIn
+        title={`Choose ${customerWord(settings.businessType).toLowerCase()}`}
       />
       <Sheet visible={heldOpen} onClose={() => setHeldOpen(false)} title="Held sales" subtitle="Sales put aside to finish later">
         {cart.held.length === 0 ? (
@@ -399,7 +439,7 @@ export default function Sell() {
           })
         )}
       </Sheet>
-    </View>
+    </Page>
   );
 }
 
@@ -415,7 +455,7 @@ const styles = StyleSheet.create({
   wedgeInput: { position: 'absolute', width: 1, height: 1, opacity: 0 },
   side: {
     width: 400,
-    backgroundColor: colors.surfaceAlt,
+    backgroundColor: colors.glassStrong,
     borderTopLeftRadius: radius.xl,
     borderBottomLeftRadius: radius.xl,
     boxShadow: shadows.raised,

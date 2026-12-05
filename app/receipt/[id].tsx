@@ -14,9 +14,12 @@ import * as Sharing from 'expo-sharing';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, DURATION, EASING, enterItem, enterUp, popIn, radius, shadows, space, SPRING } from '@/theme';
-import { Badge, ClayButton, Divider, Icon, IconButton, Row, Text, useToast } from '@/components/ui';
+import { Backdrop, Badge, ClayButton, Divider, Icon, IconButton, PressableScale, Row, Text, useToast } from '@/components/ui';
 import { useQuery } from '@/db/hooks';
 import { getSale } from '@/db/sales';
+import { getParty } from '@/db/parties';
+import { listReturns } from '@/db/returns';
+import { a4Html, invoiceDocument } from '@/lib/documentHtml';
 import { useSettings } from '@/state/settings';
 import { formatMoney, formatPercent, formatQty } from '@/lib/money';
 import { formatDateTime } from '@/lib/dates';
@@ -64,10 +67,10 @@ function Zigzag({ width }: { width: number }) {
 export default function Receipt() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const insets = useSafeAreaInsets();
-  const { money, business, locale, settings } = useSettings();
+  const { money, business, locale, settings, docExtras } = useSettings();
   const toast = useToast();
   const [paperW, setPaperW] = useState(0);
-  const [working, setWorking] = useState<'print' | 'share' | null>(null);
+  const [working, setWorking] = useState<'print' | 'share' | 'a4' | null>(null);
   const { data: sale } = useQuery((db) => getSale(db, Number(id)), [id], ['sales']);
   const isFresh = fresh === '1';
   const fmt = { ...money, currency: sale?.currency ?? money.currency };
@@ -105,6 +108,41 @@ export default function Receipt() {
     }
   };
 
+  const { data: extra } = useQuery(
+    async (db) => {
+      const sid = Number(id);
+      const s = await getSale(db, sid);
+      const [returns, party] = await Promise.all([
+        listReturns(db, { saleId: sid }),
+        s?.partyId != null ? getParty(db, s.partyId) : Promise.resolve(null),
+      ]);
+      return { returns, party };
+    },
+    [id],
+    ['returns', 'parties'],
+  );
+
+  const shareA4 = async () => {
+    if (!sale) return;
+    setWorking('a4');
+    try {
+      const p = extra?.party;
+      const billTo = p
+        ? { name: p.name, phone: p.phone, address: p.address, area: p.area }
+        : sale.customerName
+          ? { name: sale.customerName }
+          : null;
+      const { uri } = await Print.printToFileAsync({ html: a4Html(invoiceDocument(sale, billTo), business, docExtras, fmt) });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `Invoice ${sale.number}` });
+      }
+    } catch {
+      toast.show('Could not create the invoice', 'danger');
+    } finally {
+      setWorking(null);
+    }
+  };
+
   const done = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/sell');
@@ -112,6 +150,7 @@ export default function Receipt() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Backdrop />
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingTop: insets.top + space.md, paddingBottom: insets.bottom + 140 }]}
         showsVerticalScrollIndicator={false}
@@ -121,6 +160,17 @@ export default function Receipt() {
             <SuccessBurst />
             <Animated.View entering={enterUp(150)} style={{ alignItems: 'center' }}>
               <Text variant="title">Sale complete</Text>
+              {sale && sale.partyId != null && sale.balanceAfter != null ? (
+                <Animated.View entering={popIn(300)} style={[styles.changePill, sale.balanceAfter > 0 && { backgroundColor: colors.dangerSoft }]}>
+                  <Text variant="subheading" tone={sale.balanceAfter > 0 ? 'danger' : 'success'}>
+                    {sale.balanceAfter > 0
+                      ? `${sale.partyName} now owes ${formatMoney(sale.balanceAfter, fmt)}`
+                      : sale.balanceAfter < 0
+                        ? `Advance of ${formatMoney(-sale.balanceAfter, fmt)}`
+                        : 'Account fully settled'}
+                  </Text>
+                </Animated.View>
+              ) : null}
               {sale && sale.changeDue > 0 ? (
                 <Animated.View entering={popIn(300)} style={styles.changePill}>
                   <Text variant="subheading" tone="success">
@@ -156,6 +206,11 @@ export default function Receipt() {
                     {settings.phone}
                   </Text>
                 ) : null}
+                {business.tagline ? (
+                  <Text variant="caption" tone="muted">
+                    {business.tagline}
+                  </Text>
+                ) : null}
                 {settings.taxId ? (
                   <Text variant="caption" tone="muted">
                     {settings.taxIdLabel}: {settings.taxId}
@@ -169,7 +224,7 @@ export default function Receipt() {
               </Row>
               <Text variant="caption" tone="muted">
                 {formatDateTime(sale.createdAt, locale)} · {PAYMENT_LABELS[sale.paymentMethod]}
-                {sale.customerName ? ` · ${sale.customerName}` : ''}
+                {sale.partyName || sale.customerName ? ` · ${sale.partyName ?? sale.customerName}` : ''}
               </Text>
               <Divider style={styles.dashed} />
               {sale.items.map((i) => (
@@ -208,8 +263,26 @@ export default function Receipt() {
                   {formatMoney(sale.total, fmt)}
                 </Text>
               </Row>
-              <Line label={`Paid (${PAYMENT_LABELS[sale.paymentMethod]})`} value={formatMoney(sale.paid, fmt)} />
-              {sale.changeDue > 0 ? <Line label="Change" value={formatMoney(sale.changeDue, fmt)} /> : null}
+              {sale.partyId != null && sale.previousBalance != null && sale.balanceAfter != null ? (
+                <>
+                  <Line label="Previous balance" value={formatMoney(sale.previousBalance, fmt)} />
+                  <Line label="Total due" value={formatMoney(sale.previousBalance + sale.total, fmt)} />
+                  <Line label={`Paid now${sale.paid > 0 ? ` (${PAYMENT_LABELS[sale.paymentMethod]})` : ''}`} value={formatMoney(sale.paid, fmt)} />
+                  <Row style={{ justifyContent: 'space-between', marginTop: 4 }}>
+                    <Text variant="bodyStrong" tone={sale.balanceAfter > 0 ? 'danger' : 'success'}>
+                      {sale.balanceAfter >= 0 ? 'Balance due' : 'Advance'}
+                    </Text>
+                    <Text variant="bodyStrong" tone={sale.balanceAfter > 0 ? 'danger' : 'success'} style={{ fontVariant: ['tabular-nums'] }}>
+                      {formatMoney(Math.abs(sale.balanceAfter), fmt)}
+                    </Text>
+                  </Row>
+                </>
+              ) : (
+                <>
+                  <Line label={`Paid (${PAYMENT_LABELS[sale.paymentMethod]})`} value={formatMoney(sale.paid, fmt)} />
+                  {sale.changeDue > 0 ? <Line label="Change" value={formatMoney(sale.changeDue, fmt)} /> : null}
+                </>
+              )}
               {settings.receiptFooter ? (
                 <>
                   <Divider style={styles.dashed} />
@@ -222,14 +295,56 @@ export default function Receipt() {
             {paperW > 0 ? <Zigzag width={paperW} /> : null}
           </Animated.View>
         ) : null}
+        {extra && extra.returns.length > 0 ? (
+          <View style={{ gap: space.sm }}>
+            <Text variant="subheading">Returns on this bill</Text>
+            {extra.returns.map((r) => (
+              <PressableScale key={r.id} onPress={() => router.push({ pathname: '/return/[id]', params: { id: String(r.id) } })} pressedScale={0.98}>
+                <Row style={styles.returnRow}>
+                  <Icon name="keyboard-return" color={colors.plum} />
+                  <Text variant="label" style={{ flex: 1 }}>
+                    {r.number} · {formatDateTime(r.createdAt, locale)}
+                  </Text>
+                  <Text variant="label" tone="danger">
+                    −{formatMoney(r.total, fmt)}
+                  </Text>
+                </Row>
+              </PressableScale>
+            ))}
+          </View>
+        ) : null}
       </ScrollView>
 
       <View style={[styles.actions, { paddingBottom: insets.bottom + space.md }]}>
         <Row>
-          <ClayButton label="Print" icon="printer-outline" variant="neutral" onPress={print} loading={working === 'print'} style={{ flex: 1 }} full />
-          <ClayButton label="Share PDF" icon="share-variant-outline" variant="neutral" onPress={share} loading={working === 'share'} style={{ flex: 1 }} full />
+          <ClayButton label="Print" icon="printer-outline" variant="neutral" size="sm" onPress={print} loading={working === 'print'} style={{ flex: 1 }} full />
+          <ClayButton label="Receipt" icon="share-variant-outline" variant="neutral" size="sm" onPress={share} loading={working === 'share'} style={{ flex: 1 }} full />
+          <ClayButton label="A4 invoice" icon="file-document-outline" variant="neutral" size="sm" onPress={shareA4} loading={working === 'a4'} style={{ flex: 1 }} full />
+          {!isFresh ? (
+            <ClayButton
+              label="Return"
+              icon="keyboard-return"
+              variant="neutral"
+              size="sm"
+              onPress={() => router.push({ pathname: '/return/new', params: { saleId: String(id) } })}
+              style={{ flex: 1 }}
+              full
+            />
+          ) : null}
         </Row>
-        <ClayButton label={isFresh ? 'New sale' : 'Done'} icon={isFresh ? 'plus' : 'check'} size="lg" onPress={done} full />
+        {sale?.partyId != null ? (
+          <Row>
+            <ClayButton
+              label="Account"
+              icon="book-account-outline"
+              variant="neutral"
+              onPress={() => router.push({ pathname: '/party/[id]', params: { id: String(sale?.partyId) } })}
+            />
+            <ClayButton label={isFresh ? 'New sale' : 'Done'} icon={isFresh ? 'plus' : 'check'} size="lg" onPress={done} style={{ flex: 1 }} full />
+          </Row>
+        ) : (
+          <ClayButton label={isFresh ? 'New sale' : 'Done'} icon={isFresh ? 'plus' : 'check'} size="lg" onPress={done} full />
+        )}
       </View>
     </View>
   );
@@ -278,6 +393,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   dashed: { marginVertical: 6 },
+  returnRow: { padding: space.md, borderRadius: radius.md, backgroundColor: colors.plumSoft, gap: space.sm },
   actions: {
     position: 'absolute',
     left: 0,
@@ -286,7 +402,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingTop: space.md,
     gap: space.sm,
-    backgroundColor: colors.bg,
+    backgroundColor: colors.glassStrong,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     boxShadow: shadows.float,

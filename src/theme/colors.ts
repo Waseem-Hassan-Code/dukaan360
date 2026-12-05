@@ -5,9 +5,14 @@
 export const colors = {
   bg: '#F3EEE8',
   bgDeep: '#EAE1D7',
-  surface: '#FBF8F4',
-  surfaceAlt: '#F6F0E9',
-  sunken: '#EDE5DC',
+  /** Frosted surface: translucent so the ambient colour behind shows through. */
+  surface: 'rgba(253, 250, 246, 0.72)',
+  surfaceSolid: '#FBF8F4',
+  surfaceAlt: 'rgba(248, 242, 235, 0.7)',
+  sunken: 'rgba(234, 225, 215, 0.78)',
+  /** Stronger frost for floating chrome (tab bar, sheets, bars) that sits over content. */
+  glassStrong: 'rgba(251, 247, 242, 0.9)',
+  glassEdge: 'rgba(255, 255, 255, 0.75)',
 
   ink: '#2B2118',
   inkSoft: '#5C4E42',

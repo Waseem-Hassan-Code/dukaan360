@@ -27,6 +27,8 @@ import { useSettings } from '@/state/settings';
 import { currencyInfo } from '@/lib/currencies';
 import { formatMoney, formatPercent, parseQty } from '@/lib/money';
 import { successFeedback } from '@/state/feedback';
+import { BusinessTypeSheet } from '@/components/BusinessTypePicker';
+import { BUSINESS_TYPES } from '@/lib/business';
 
 const TAX_LABELS = ['Tax', 'VAT', 'GST', 'Sales tax'];
 
@@ -84,6 +86,14 @@ export default function SettingsScreen() {
   const db = useDb();
   const toast = useToast();
   const [bizOpen, setBizOpen] = useState(false);
+  const [typeOpen, setTypeOpen] = useState(false);
+  const [purchasePrefix, setPurchasePrefix] = useState(settings.purchasePrefix);
+  const [terms, setTerms] = useState(settings.invoiceTerms);
+  const [bank, setBank] = useState(settings.bankDetails);
+  const [orderPrefix, setOrderPrefix] = useState(settings.orderPrefix);
+  const [quotePrefix, setQuotePrefix] = useState(settings.quotePrefix);
+  const [returnPrefix, setReturnPrefix] = useState(settings.returnPrefix);
+  const [countPrefix, setCountPrefix] = useState(settings.countPrefix);
   const [rate, setRate] = useState(settings.taxRate ? String(settings.taxRate / 100) : '');
   const [prefix, setPrefix] = useState(settings.invoicePrefix);
   const [footer, setFooter] = useState(settings.receiptFooter);
@@ -123,7 +133,7 @@ export default function SettingsScreen() {
 
   return (
     <ScrollScreen>
-      <Header title="More" subtitle="Shop, money, receipts and scanning" />
+      <Header title="Settings" subtitle="Shop, money, receipts and scanning" back />
 
       <Animated.View entering={enterItem(0)}>
         <Clay rounded="xl">
@@ -132,6 +142,21 @@ export default function SettingsScreen() {
             title={settings.businessName || 'Your business'}
             subtitle={[settings.phone, settings.taxId ? `${settings.taxIdLabel} ${settings.taxId}` : ''].filter(Boolean).join(' · ') || 'Add address, phone and tax number'}
             onPress={() => setBizOpen(true)}
+          />
+          <Divider />
+          <ListRow
+            icon={settings.businessType === 'retail' ? 'storefront-outline' : 'truck-outline'}
+            iconColor={colors.teal}
+            iconBg={colors.tealSoft}
+            title={settings.businessType ? BUSINESS_TYPES[settings.businessType].label : 'Type of business'}
+            subtitle={
+              settings.businessType === 'distributor' && settings.brands
+                ? `Brands: ${settings.brands}`
+                : settings.businessType
+                  ? BUSINESS_TYPES[settings.businessType].description
+                  : 'Shop, wholesale shop or distribution agency'
+            }
+            onPress={() => setTypeOpen(true)}
           />
         </Clay>
       </Animated.View>
@@ -200,12 +225,80 @@ export default function SettingsScreen() {
             hint={`Next receipts look like ${prefix.trim() || ''}000123`}
           />
           <Field
+            label="Purchase number prefix"
+            value={purchasePrefix}
+            onChangeText={setPurchasePrefix}
+            onEndEditing={() => update({ purchasePrefix: purchasePrefix.trim() || 'PUR-' })}
+            autoCapitalize="characters"
+          />
+          <Field
             label="Footer message"
             value={footer}
             onChangeText={setFooter}
             onEndEditing={() => update({ receiptFooter: footer.trim() })}
             multiline
           />
+        </Clay>
+      </Animated.View>
+
+      <SectionTitle title="A4 invoices, quotations and orders" />
+      <Animated.View entering={enterItem(3)}>
+        <Clay rounded="xl" style={{ gap: space.md }}>
+          <Field
+            label="Payment details on invoices"
+            value={bank}
+            onChangeText={setBank}
+            onEndEditing={() => update({ bankDetails: bank })}
+            multiline
+            placeholder={'e.g. Bank name, account title\nIBAN / account no.\nMobile wallet number'}
+          />
+          <Field
+            label="Terms and conditions"
+            value={terms}
+            onChangeText={setTerms}
+            onEndEditing={() => update({ invoiceTerms: terms })}
+            multiline
+            placeholder="e.g. Goods once sold can be returned within 7 days with the bill."
+          />
+          <Text variant="label" tone="soft">
+            Quotations valid for
+          </Text>
+          <Segmented
+            options={[
+              { value: '3', label: '3 days' },
+              { value: '7', label: '7 days' },
+              { value: '15', label: '15 days' },
+              { value: '30', label: '30 days' },
+            ]}
+            value={String(settings.quoteValidDays) as '3' | '7' | '15' | '30'}
+            onChange={(v) => update({ quoteValidDays: Number(v) })}
+          />
+          <Row style={{ alignItems: 'flex-start' }}>
+            <Field
+              containerStyle={{ flex: 1 }}
+              label="Order no."
+              value={orderPrefix}
+              onChangeText={setOrderPrefix}
+              onEndEditing={() => update({ orderPrefix: orderPrefix.trim() || 'SO-' })}
+              autoCapitalize="characters"
+            />
+            <Field
+              containerStyle={{ flex: 1 }}
+              label="Quote no."
+              value={quotePrefix}
+              onChangeText={setQuotePrefix}
+              onEndEditing={() => update({ quotePrefix: quotePrefix.trim() || 'QT-' })}
+              autoCapitalize="characters"
+            />
+            <Field
+              containerStyle={{ flex: 1 }}
+              label="Return no."
+              value={returnPrefix}
+              onChangeText={setReturnPrefix}
+              onEndEditing={() => update({ returnPrefix: returnPrefix.trim() || 'RET-' })}
+              autoCapitalize="characters"
+            />
+          </Row>
         </Clay>
       </Animated.View>
 
@@ -227,8 +320,48 @@ export default function SettingsScreen() {
         </Clay>
       </Animated.View>
 
-      <SectionTitle title="Catalogue" />
+      <SectionTitle title="Stock, expiry and labels" />
       <Animated.View entering={enterItem(4)}>
+        <Clay rounded="xl" style={{ gap: space.md }}>
+          <Text variant="label" tone="soft">
+            Warn about expiry this many days ahead
+          </Text>
+          <Segmented
+            options={[
+              { value: '7', label: '7 days' },
+              { value: '15', label: '15 days' },
+              { value: '30', label: '30 days' },
+              { value: '60', label: '60 days' },
+              { value: '90', label: '90 days' },
+            ]}
+            value={String(settings.expiryAlertDays) as '7' | '15' | '30' | '60' | '90'}
+            onChange={(v) => update({ expiryAlertDays: Number(v) })}
+          />
+          <Row style={{ alignItems: 'flex-start' }}>
+            <Field
+              containerStyle={{ flex: 1 }}
+              label="Stock count no."
+              value={countPrefix}
+              onChangeText={setCountPrefix}
+              onEndEditing={() => update({ countPrefix: countPrefix.trim() || 'CNT-' })}
+              autoCapitalize="characters"
+            />
+            <View style={{ flex: 1 }} />
+          </Row>
+        </Clay>
+      </Animated.View>
+      <Animated.View entering={enterItem(4)}>
+        <Clay rounded="xl">
+          <ListRow icon="clipboard-check-outline" iconColor={colors.success} iconBg={colors.successSoft} title="Stock counts" subtitle="Count the shelf and correct the stock" onPress={() => router.push('/counts')} />
+          <Divider />
+          <ListRow icon="calendar-clock" iconColor={colors.warning} iconBg={colors.warningSoft} title="Expiry alerts" subtitle="Expired and soon-to-expire batches" onPress={() => router.push('/expiry')} />
+          <Divider />
+          <ListRow icon="tag-multiple-outline" iconColor={colors.primary} iconBg={colors.primarySoft} title="Labels" subtitle="Barcode and price stickers, A4 or label printer" onPress={() => router.push('/labels')} />
+        </Clay>
+      </Animated.View>
+
+      <SectionTitle title="Catalogue" />
+      <Animated.View entering={enterItem(5)}>
         <Clay rounded="xl">
           <ListRow icon="shape-outline" iconColor={colors.plum} iconBg={colors.plumSoft} title="Categories" subtitle="Group products and colour-code tiles" onPress={() => router.push('/categories')} />
           <Divider />
@@ -246,7 +379,7 @@ export default function SettingsScreen() {
       <SectionTitle title="Coming next" />
       <Clay rounded="xl" color={colors.tealSoft} style={{ gap: 6 }}>
         <Text variant="bodyStrong" tone="teal">
-          Wholesale customers with credit accounts, purchases and suppliers, reports, backup.
+          Reports and profit by product, shifts and cash drawer, expenses and export; then staff logins, backup and printers.
         </Text>
         <Text variant="caption" tone="muted">
           Dukaan360 {Constants.expoConfig?.version ?? ''} · data is stored only on this device
@@ -254,6 +387,7 @@ export default function SettingsScreen() {
       </Clay>
 
       <BusinessSheet visible={bizOpen} onClose={() => setBizOpen(false)} />
+      <BusinessTypeSheet visible={typeOpen} onClose={() => setTypeOpen(false)} />
     </ScrollScreen>
   );
 }

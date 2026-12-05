@@ -8,12 +8,14 @@ import {
   Badge,
   Chip,
   ChipRow,
+  ClayButton,
   ClayTint,
   EmptyState,
   Field,
   Header,
   Icon,
   IconButton,
+  Page,
   PressableScale,
   Row,
   TAB_BAR_SPACE,
@@ -22,6 +24,8 @@ import {
 import { useQuery } from '@/db/hooks';
 import { listProducts, type StockFilter } from '@/db/products';
 import { listCategories } from '@/db/categories';
+import { expirySummary } from '@/db/batches';
+import { formatPackQty } from '@/lib/packs';
 import type { Product } from '@/db/types';
 import { useSettings } from '@/state/settings';
 import { formatMoney, formatQty, type MoneyFormat } from '@/lib/money';
@@ -29,8 +33,9 @@ import { formatMoney, formatQty, type MoneyFormat } from '@/lib/money';
 function StockBadge({ p }: { p: Product }) {
   if (!p.trackStock) return <Badge label="Not tracked" />;
   if (p.stockQty <= 0) return <Badge label="Out of stock" tone="danger" />;
-  if (p.stockQty <= p.reorderLevel) return <Badge label={`Low · ${formatQty(p.stockQty)} ${p.unit}`} tone="warning" />;
-  return <Badge label={`${formatQty(p.stockQty)} ${p.unit}`} tone="success" />;
+  const qty = formatPackQty(p.stockQty, p.unit, p.packs, formatQty);
+  if (p.stockQty <= p.reorderLevel) return <Badge label={`Low · ${qty}`} tone="warning" />;
+  return <Badge label={qty} tone="success" />;
 }
 
 function ProductRow({ p, money, index }: { p: Product; money: MoneyFormat; index: number }) {
@@ -75,7 +80,7 @@ function ProductRow({ p, money, index }: { p: Product; money: MoneyFormat; index
 export default function Products() {
   const params = useLocalSearchParams<{ stock?: StockFilter }>();
   const insets = useSafeAreaInsets();
-  const { money } = useSettings();
+  const { money, settings } = useSettings();
   const [search, setSearch] = useState('');
   const [stock, setStock] = useState<StockFilter>(params.stock ?? 'all');
   const [categoryId, setCategoryId] = useState<number | null>(null);
@@ -90,6 +95,8 @@ export default function Products() {
     ['products', 'categories', 'stock'],
   );
   const { data: categories } = useQuery((db) => listCategories(db), [], ['categories', 'products']);
+  const { data: expiry } = useQuery((db) => expirySummary(db, settings.expiryAlertDays), [settings.expiryAlertDays], ['stock', 'products']);
+  const expiring = (expiry?.expired ?? 0) + (expiry?.soon ?? 0);
 
   const header = (
     <View style={{ gap: space.md }}>
@@ -99,6 +106,12 @@ export default function Products() {
           subtitle={products ? `${products.length} item${products.length === 1 ? '' : 's'}` : ' '}
           right={
             <Row>
+              <IconButton
+                icon="truck-delivery-outline"
+                tint={colors.teal}
+                accessibilityLabel="Receive stock from a supplier"
+                onPress={() => router.push('/purchase/new')}
+              />
               <IconButton icon="shape-outline" accessibilityLabel="Categories" onPress={() => router.push('/categories')} />
               <IconButton
                 icon="barcode-scan"
@@ -108,6 +121,19 @@ export default function Products() {
             </Row>
           }
         />
+        <Row style={{ marginBottom: space.md }}>
+          <ClayButton label="Count" icon="clipboard-check-outline" variant="neutral" size="sm" onPress={() => router.push('/counts')} style={{ flex: 1 }} full />
+          <ClayButton label="Labels" icon="tag-multiple-outline" variant="neutral" size="sm" onPress={() => router.push('/labels')} style={{ flex: 1 }} full />
+          <ClayButton
+            label={expiring ? `Expiry (${expiring})` : 'Expiry'}
+            icon="calendar-clock"
+            variant={expiry?.expired ? 'danger' : 'neutral'}
+            size="sm"
+            onPress={() => router.push('/expiry')}
+            style={{ flex: 1 }}
+            full
+          />
+        </Row>
         <Field value={search} onChangeText={setSearch} placeholder="Search name, SKU or barcode" icon="magnify" autoCorrect={false} />
       </View>
       <ChipRow>
@@ -129,7 +155,7 @@ export default function Products() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
+    <Page style={{ paddingTop: insets.top }}>
       <FlatList
         data={products ?? []}
         keyExtractor={(p) => String(p.id)}
@@ -167,7 +193,7 @@ export default function Products() {
           </ClayTint>
         </PressableScale>
       </Animated.View>
-    </View>
+    </Page>
   );
 }
 

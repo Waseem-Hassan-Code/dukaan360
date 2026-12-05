@@ -11,6 +11,7 @@ import {
   EmptyState,
   Icon,
   IconBlob,
+  IconButton,
   PressableScale,
   Row,
   ScrollScreen,
@@ -20,10 +21,16 @@ import {
 } from '@/components/ui';
 import { WeekChart } from '@/components/dashboard/WeekChart';
 import { useQuery } from '@/db/hooks';
-import { dailyTotals, periodSummary, stockAlerts, topProducts } from '@/db/stats';
+import { dailyTotals, moneyFlow, periodSummary, stockAlerts, topProducts } from '@/db/stats';
+import { balanceTotals } from '@/db/parties';
+import { orderCounts } from '@/db/orders';
+import { dayKey } from '@/lib/dates';
+import { BusinessTypeSheet } from '@/components/BusinessTypePicker';
+import { businessTagline } from '@/lib/business';
+import { useState } from 'react';
 import { listSales } from '@/db/sales';
+import { expirySummary } from '@/db/batches';
 import { useSettings } from '@/state/settings';
-import { useCart } from '@/state/cart';
 import { formatMoney, formatQty } from '@/lib/money';
 import { formatTime, greeting, startOfDay } from '@/lib/dates';
 import { PAYMENT_LABELS } from '@/lib/receiptHtml';
@@ -32,24 +39,28 @@ type Action = { icon: IconName; label: string; color: string; soft: string; onPr
 
 export default function Dashboard() {
   const { settings, money, locale } = useSettings();
-  const { setKind } = useCart();
+  const [typeOpen, setTypeOpen] = useState(false);
   const { width } = useWindowDimensions();
   const wide = width >= 820;
   const today = startOfDay().toISOString();
 
   const { data } = useQuery(
     async (db) => {
-      const [summary, days, alerts, top, recent] = await Promise.all([
+      const [summary, days, alerts, top, recent, balances, flow, orders, expiry] = await Promise.all([
         periodSummary(db, today),
         dailyTotals(db, 7),
         stockAlerts(db, 5),
         topProducts(db, today, 5),
         listSales(db, { limit: 5 }),
+        balanceTotals(db),
+        moneyFlow(db, today),
+        orderCounts(db, dayKey(new Date())),
+        expirySummary(db, settings.expiryAlertDays),
       ]);
-      return { summary, days, alerts, top, recent };
+      return { summary, days, alerts, top, recent, balances, flow, orders, expiry };
     },
-    [today],
-    ['sales', 'products', 'stock'],
+    [today, settings.expiryAlertDays],
+    ['sales', 'products', 'stock', 'parties', 'payments', 'purchases', 'returns', 'orders'],
   );
 
   const fmt = (v: number) => formatMoney(v, money);
@@ -59,10 +70,7 @@ export default function Dashboard() {
       label: 'New sale',
       color: colors.primary,
       soft: colors.primarySoft,
-      onPress: () => {
-        setKind('retail');
-        router.navigate('/sell');
-      },
+      onPress: () => router.navigate('/sell'),
     },
     {
       icon: 'barcode-scan',
@@ -72,21 +80,32 @@ export default function Dashboard() {
       onPress: () => router.push({ pathname: '/scanner', params: { mode: 'sell' } }),
     },
     {
-      icon: 'truck-outline',
-      label: 'Wholesale',
+      icon: 'truck-delivery-outline',
+      label: 'New purchase',
       color: colors.teal,
       soft: colors.tealSoft,
-      onPress: () => {
-        setKind('wholesale');
-        router.navigate('/sell');
-      },
+      onPress: () => router.push('/purchase/new'),
     },
     {
-      icon: 'package-variant-plus',
-      label: 'Add product',
+      icon: 'cash-sync',
+      label: 'Payment',
+      color: colors.success,
+      soft: colors.successSoft,
+      onPress: () => router.push('/payment'),
+    },
+    {
+      icon: 'clipboard-list-outline',
+      label: 'Orders & quotes',
+      color: colors.warning,
+      soft: colors.warningSoft,
+      onPress: () => router.push('/orders'),
+    },
+    {
+      icon: 'keyboard-return',
+      label: 'Return',
       color: colors.plum,
       soft: colors.plumSoft,
-      onPress: () => router.push({ pathname: '/product/[id]', params: { id: 'new' } }),
+      onPress: () => router.push({ pathname: '/return/new', params: { side: 'sale' } }),
     },
   ];
 
@@ -98,14 +117,18 @@ export default function Dashboard() {
         <View style={{ flex: 1 }}>
           <Text variant="label" tone="muted">
             {greeting()}
+            {settings.businessType ? ` · ${businessTagline(settings.businessType, settings.brands)}` : ''}
           </Text>
           <Text variant="title" numberOfLines={1}>
             {settings.businessName || 'Dukaan360'}
           </Text>
         </View>
-        <PressableScale onPress={() => router.push({ pathname: '/scanner', params: { mode: 'find' } })} accessibilityLabel="Look up a product by barcode" haptic>
-          <IconBlob name="barcode-scan" size={48} />
-        </PressableScale>
+        <IconButton
+          icon="barcode-scan"
+          accessibilityLabel="Look up a product by barcode"
+          onPress={() => router.push({ pathname: '/scanner', params: { mode: 'find' } })}
+        />
+        <IconButton icon="cog-outline" accessibilityLabel="Settings" onPress={() => router.push('/settings')} />
       </Animated.View>
 
       <View style={[wide && { flexDirection: 'row', gap: space.lg, alignItems: 'flex-start' }]}>
@@ -143,6 +166,92 @@ export default function Dashboard() {
             </ClayTint>
           </Animated.View>
 
+          {!settings.businessType ? (
+            <Animated.View entering={enterItem(1)}>
+              <PressableScale onPress={() => setTypeOpen(true)} haptic accessibilityLabel="Tell us your type of business">
+                <Clay rounded="xl" color="rgba(47, 125, 116, 0.12)">
+                  <Row gap={space.md}>
+                    <IconBlob name="store-cog-outline" color={colors.teal} soft={colors.tealSoft} size={44} />
+                    <View style={{ flex: 1 }}>
+                      <Text variant="bodyStrong">Shop, wholesaler or distributor?</Text>
+                      <Text variant="caption" tone="muted">
+                        Tell us once so prices and wording fit your business.
+                      </Text>
+                    </View>
+                    <Icon name="chevron-right" color={colors.faint} />
+                  </Row>
+                </Clay>
+              </PressableScale>
+            </Animated.View>
+          ) : null}
+
+          <Animated.View entering={enterItem(1)}>
+            <Row gap={space.md}>
+              <PressableScale style={{ flex: 1 }} onPress={() => router.navigate('/parties')} accessibilityLabel="Money to receive">
+                <Clay rounded="lg" style={styles.balance}>
+                  <Row gap={6}>
+                    <Icon name="arrow-bottom-left" size={18} color={colors.success} />
+                    <Text variant="label" tone="muted">
+                      To receive
+                    </Text>
+                  </Row>
+                  <AnimatedNumber
+                    value={data?.balances.toReceive ?? 0}
+                    format={(v) => formatMoney(v, money, { compact: true })}
+                    variant="heading"
+                    tone="success"
+                    numberOfLines={1}
+                  />
+                  <Text variant="caption" tone="faint">
+                    In today {formatMoney(data?.flow.received ?? 0, money, { compact: true })}
+                  </Text>
+                </Clay>
+              </PressableScale>
+              <PressableScale style={{ flex: 1 }} onPress={() => router.navigate('/parties')} accessibilityLabel="Money to pay">
+                <Clay rounded="lg" style={styles.balance}>
+                  <Row gap={6}>
+                    <Icon name="arrow-top-right" size={18} color={colors.danger} />
+                    <Text variant="label" tone="muted">
+                      To pay
+                    </Text>
+                  </Row>
+                  <AnimatedNumber
+                    value={data?.balances.toPay ?? 0}
+                    format={(v) => formatMoney(v, money, { compact: true })}
+                    variant="heading"
+                    tone="danger"
+                    numberOfLines={1}
+                  />
+                  <Text variant="caption" tone="faint">
+                    Out today {formatMoney(data?.flow.paidOut ?? 0, money, { compact: true })}
+                  </Text>
+                </Clay>
+              </PressableScale>
+            </Row>
+          </Animated.View>
+
+          {data && data.orders.openOrders > 0 ? (
+            <Animated.View entering={enterItem(2)}>
+              <PressableScale onPress={() => router.push('/orders')} accessibilityLabel="Open orders" haptic>
+                <Clay rounded="xl" color="rgba(201, 134, 28, 0.12)">
+                  <Row gap={space.md}>
+                    <IconBlob name="truck-delivery-outline" color={colors.warning} soft={colors.warningSoft} size={44} />
+                    <View style={{ flex: 1 }}>
+                      <Text variant="bodyStrong">
+                        {data.orders.openOrders} order{data.orders.openOrders === 1 ? '' : 's'} to deliver
+                      </Text>
+                      <Text variant="caption" tone="muted">
+                        {formatMoney(data.orders.openOrderValue, money)}
+                        {data.orders.dueToday > 0 ? ` · ${data.orders.dueToday} due today or late` : ''}
+                      </Text>
+                    </View>
+                    <Icon name="chevron-right" color={colors.faint} />
+                  </Row>
+                </Clay>
+              </PressableScale>
+            </Animated.View>
+          ) : null}
+
           <View style={styles.actions}>
             {actions.map((a, i) => (
               <Animated.View key={a.label} entering={enterItem(i + 1)} style={styles.actionWrap}>
@@ -175,7 +284,35 @@ export default function Dashboard() {
           />
           <Animated.View entering={enterItem(6)}>
             <Clay rounded="xl" style={{ gap: 2 }}>
-              {data && data.alerts.low.length === 0 ? (
+              {data && data.expiry.expired + data.expiry.soon > 0 ? (
+                <>
+                  <PressableScale onPress={() => router.push('/expiry')} pressedScale={0.98} accessibilityLabel="Open expiry alerts">
+                    <Row style={{ paddingVertical: 4 }}>
+                      <IconBlob
+                        name="calendar-clock"
+                        color={data.expiry.expired ? colors.danger : colors.warning}
+                        soft={data.expiry.expired ? colors.dangerSoft : colors.warningSoft}
+                        size={40}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <Text variant="bodyStrong">
+                          {data.expiry.expired
+                            ? `${data.expiry.expired} batch${data.expiry.expired === 1 ? '' : 'es'} expired`
+                            : `${data.expiry.soon} batch${data.expiry.soon === 1 ? '' : 'es'} expiring soon`}
+                        </Text>
+                        <Text variant="caption" tone="muted">
+                          {data.expiry.expired && data.expiry.soon
+                            ? `${data.expiry.soon} more within ${settings.expiryAlertDays} days`
+                            : `Worth ${formatMoney(data.expiry.expiredValue + data.expiry.soonValue, money, { compact: true })} at cost`}
+                        </Text>
+                      </View>
+                      <Icon name="chevron-right" color={colors.faint} />
+                    </Row>
+                  </PressableScale>
+                  {data.alerts.low.length > 0 ? <Divider /> : null}
+                </>
+              ) : null}
+              {data && data.alerts.low.length === 0 && data.expiry.expired + data.expiry.soon === 0 ? (
                 <Row>
                   <IconBlob name="check-decagram" color={colors.success} soft={colors.successSoft} size={40} />
                   <Text variant="body" tone="soft" style={{ flex: 1 }}>
@@ -255,7 +392,9 @@ export default function Dashboard() {
                       <View style={{ flex: 1 }}>
                         <Text variant="bodyStrong">{sale.number}</Text>
                         <Text variant="caption" tone="muted">
-                          {formatTime(sale.createdAt, locale)} · {PAYMENT_LABELS[sale.paymentMethod]} · {formatQty(sale.itemCount)} items
+                          {[formatTime(sale.createdAt, locale), sale.partyName, PAYMENT_LABELS[sale.paymentMethod], `${formatQty(sale.itemCount)} items`]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </Text>
                       </View>
                       <Text variant="amount">{formatMoney(sale.total, money)}</Text>
@@ -267,6 +406,7 @@ export default function Dashboard() {
           )}
         </View>
       </View>
+      <BusinessTypeSheet visible={typeOpen} onClose={() => setTypeOpen(false)} />
     </ScrollScreen>
   );
 }
@@ -294,6 +434,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
   actionWrap: { flexBasis: '46%', flexGrow: 1 },
   action: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
+  balance: { padding: space.md, gap: 2 },
   meterTrack: { height: 8, borderRadius: 4, backgroundColor: colors.sunken, overflow: 'hidden' },
   meterFill: { height: 8, borderRadius: 4, backgroundColor: colors.primary },
 });

@@ -1,0 +1,218 @@
+import { useState } from 'react';
+import { Alert, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
+import { router, useLocalSearchParams } from 'expo-router';
+import { colors, enterItem, enterUp, space } from '@/theme';
+import { Badge, Clay, ClayButton, ClayTint, Divider, Header, Icon, Row, ScrollScreen, Text, useToast } from '@/components/ui';
+import { useDb, useQuery } from '@/db/hooks';
+import { getOrder, setOrderStatus } from '@/db/orders';
+import { getParty } from '@/db/parties';
+import { useCart } from '@/state/cart';
+import { useSettings } from '@/state/settings';
+import { cartFromOrder } from '@/state/orderActions';
+import { successFeedback } from '@/state/feedback';
+import { a4Html, orderDocument } from '@/lib/documentHtml';
+import { dayKey, formatDateTime } from '@/lib/dates';
+import { formatDay } from '@/lib/expiry';
+import { formatMoney, formatQty } from '@/lib/money';
+
+export default function OrderDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const db = useDb();
+  const toast = useToast();
+  const cart = useCart();
+  const { money, business, docExtras, settings, locale } = useSettings();
+  const [busy, setBusy] = useState<'pdf' | 'load' | null>(null);
+  const { data } = useQuery(
+    async (d) => {
+      const order = await getOrder(d, Number(id));
+      const party = order?.partyId != null ? await getParty(d, order.partyId) : null;
+      return { order, party };
+    },
+    [id],
+    ['orders', 'parties', 'sales'],
+  );
+  const o = data?.order;
+  const party = data?.party;
+  const isQuote = o?.type === 'quote';
+  const accent = isQuote ? colors.teal : colors.primary;
+  const today = dayKey(new Date());
+
+  const share = async () => {
+    if (!o) return;
+    setBusy('pdf');
+    try {
+      const billTo = party
+        ? { name: party.name, phone: party.phone, address: party.address, area: party.area }
+        : o.customerName
+          ? { name: o.customerName }
+          : null;
+      const { uri } = await Print.printToFileAsync({ html: a4Html(orderDocument(o, billTo, settings.quoteValidDays), business, docExtras, money) });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: `${isQuote ? 'Quotation' : 'Order'} ${o.number}` });
+      }
+    } catch {
+      toast.show('Could not create the PDF', 'danger');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const deliver = async () => {
+    if (!o) return;
+    setBusy('load');
+    try {
+      const { cart: next, missing } = await cartFromOrder(db, o);
+      if (next.lines.length === 0) {
+        toast.show('None of these products exist any more', 'warning');
+        return;
+      }
+      cart.load(next);
+      successFeedback();
+      if (missing.length) toast.show(`Skipped (no longer in stock list): ${missing.join(', ')}`, 'warning');
+      else if (cart.cart.lines.length > 0) toast.show('Your previous sale was put on hold', 'info', 'pause-circle-outline');
+      router.navigate('/sell');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const cancel = () => {
+    if (!o) return;
+    Alert.alert(`Cancel ${o.number}?`, 'Nothing changes in stock or accounts. You can reopen it later.', [
+      { text: 'Keep', style: 'cancel' },
+      { text: 'Cancel it', style: 'destructive', onPress: () => setOrderStatus(db, o.id, 'cancelled') },
+    ]);
+  };
+
+  return (
+    <ScrollScreen tabBar={false}>
+      <Header title={o?.number ?? (isQuote ? 'Quotation' : 'Order')} subtitle={o ? formatDateTime(o.createdAt, locale) : ' '} back />
+      {o ? (
+        <>
+          <Animated.View entering={enterItem(0)}>
+            <ClayTint color={o.status === 'cancelled' ? colors.muted : o.status === 'delivered' ? colors.success : accent} rounded="xl" style={styles.hero}>
+              <Row>
+                <Text variant="label" color="rgba(255,255,255,0.9)" style={{ flex: 1 }}>
+                  {isQuote ? 'Quotation' : 'Order to deliver'}
+                  {o.status === 'delivered' ? (isQuote ? ' · accepted' : ' · delivered') : o.status === 'cancelled' ? ' · cancelled' : ''}
+                </Text>
+                {o.kind === 'wholesale' ? (
+                  <Row gap={4}>
+                    <Icon name="truck-outline" size={14} color={colors.white} />
+                    <Text variant="caption" color={colors.white}>
+                      Wholesale
+                    </Text>
+                  </Row>
+                ) : null}
+              </Row>
+              <Text variant="amountLarge" color={colors.white}>
+                {formatMoney(o.total, money)}
+              </Text>
+              <Text variant="caption" color="rgba(255,255,255,0.85)">
+                {[
+                  party?.name ?? o.customerName,
+                  o.area,
+                  o.dueDate ? `${isQuote ? 'Valid until' : 'Deliver'} ${formatDay(o.dueDate, locale)}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            </ClayTint>
+          </Animated.View>
+
+          {o.status === 'open' && o.dueDate && o.dueDate < today ? (
+            <Badge label={isQuote ? 'This quotation has expired' : 'Delivery date has passed'} tone="danger" icon="clock-alert-outline" />
+          ) : null}
+
+          <Animated.View entering={enterItem(1)}>
+            <Clay rounded="xl" style={{ gap: space.sm }}>
+              {o.items.map((i, n) => (
+                <View key={i.id}>
+                  {n > 0 ? <Divider /> : null}
+                  <Row style={{ alignItems: 'flex-start' }}>
+                    <View style={{ flex: 1 }}>
+                      <Text variant="label">{i.name}</Text>
+                      <Text variant="caption" tone="muted">
+                        {formatQty(i.qty)} {i.unit} × {formatMoney(i.unitPrice, money)}
+                        {i.discount > 0 ? ` · −${formatMoney(i.discount, money)}` : ''}
+                      </Text>
+                    </View>
+                    <Text variant="label">{formatMoney(i.total, money)}</Text>
+                  </Row>
+                </View>
+              ))}
+              <Divider />
+              {o.discount > 0 ? <Line label="Discount" value={`−${formatMoney(o.discount, money)}`} /> : null}
+              {o.tax > 0 ? <Line label={settings.taxLabel} value={formatMoney(o.tax, money)} /> : null}
+              <Line label="Total" value={formatMoney(o.total, money)} strong />
+            </Clay>
+          </Animated.View>
+
+          {o.note ? (
+            <Clay rounded="lg" color={colors.surfaceAlt}>
+              <Text variant="body" tone="soft">
+                {o.note}
+              </Text>
+            </Clay>
+          ) : null}
+
+          <Animated.View entering={enterUp(120)} style={{ gap: space.sm }}>
+            {o.status === 'open' ? (
+              <ClayButton
+                label={isQuote ? 'Turn into a sale' : 'Deliver and bill'}
+                icon={isQuote ? 'cash-register' : 'truck-check-outline'}
+                size="lg"
+                variant={isQuote ? 'teal' : 'primary'}
+                onPress={deliver}
+                loading={busy === 'load'}
+                full
+              />
+            ) : null}
+            {o.status === 'delivered' && o.saleId ? (
+              <ClayButton
+                label={`Open invoice ${o.saleNumber ?? ''}`}
+                icon="receipt-text-outline"
+                variant="success"
+                onPress={() => router.push({ pathname: '/receipt/[id]', params: { id: String(o.saleId) } })}
+                full
+              />
+            ) : null}
+            <Row>
+              <ClayButton label="Share PDF" icon="share-variant-outline" variant="neutral" onPress={share} loading={busy === 'pdf'} style={{ flex: 1 }} full />
+              {o.status === 'open' ? (
+                <ClayButton label="Cancel" icon="close-circle-outline" variant="neutral" onPress={cancel} style={{ flex: 1 }} full />
+              ) : o.status === 'cancelled' ? (
+                <ClayButton label="Reopen" icon="restore" variant="neutral" onPress={() => setOrderStatus(db, o.id, 'open')} style={{ flex: 1 }} full />
+              ) : null}
+            </Row>
+            {o.status === 'open' ? (
+              <Text variant="caption" tone="muted" align="center">
+                {isQuote ? 'Turning it into a sale' : 'Delivering'} loads the items into Sell. Change quantities if needed, then charge as usual: cash, part payment or on account.
+              </Text>
+            ) : null}
+          </Animated.View>
+        </>
+      ) : null}
+    </ScrollScreen>
+  );
+}
+
+function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <Row style={{ justifyContent: 'space-between' }}>
+      <Text variant={strong ? 'bodyStrong' : 'body'} tone={strong ? 'ink' : 'soft'}>
+        {label}
+      </Text>
+      <Text variant={strong ? 'amount' : 'bodyStrong'} style={{ fontVariant: ['tabular-nums'] }}>
+        {value}
+      </Text>
+    </Row>
+  );
+}
+
+const styles = StyleSheet.create({
+  hero: { padding: space.xl, gap: space.sm },
+});

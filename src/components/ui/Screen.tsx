@@ -6,6 +6,7 @@ import { router } from 'expo-router';
 import { colors, enterUp, space } from '@/theme';
 import { Icon, type IconName } from './Clay';
 import { Text } from './Text';
+import { Page } from './Backdrop';
 import { ClayButton, IconButton } from './ClayButton';
 
 export const TAB_BAR_SPACE = 104;
@@ -22,15 +23,14 @@ export function Screen({
 }) {
   const insets = useSafeAreaInsets();
   return (
-    <View
+    <Page
       style={[
-        styles.screen,
         { paddingTop: edges.includes('top') ? insets.top : 0, paddingBottom: edges.includes('bottom') ? insets.bottom : 0 },
         style,
       ]}
     >
       {children}
-    </View>
+    </Page>
   );
 }
 
@@ -42,8 +42,9 @@ export function ScrollScreen({
 }: ScrollViewProps & { children: ReactNode; contentStyle?: StyleProp<ViewStyle>; tabBar?: boolean }) {
   const insets = useSafeAreaInsets();
   return (
+    <Page>
     <ScrollView
-      style={styles.screen}
+      style={styles.scrollRoot}
       contentContainerStyle={[
         styles.scroll,
         { paddingTop: insets.top + space.sm, paddingBottom: (tabBar ? TAB_BAR_SPACE : space.xxl) + insets.bottom },
@@ -55,6 +56,7 @@ export function ScrollScreen({
     >
       {children}
     </ScrollView>
+    </Page>
   );
 }
 
@@ -133,7 +135,7 @@ export function EmptyState({
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  scrollRoot: { flex: 1 },
   scroll: { paddingHorizontal: space.lg, gap: space.lg },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
   section: { flexDirection: 'row', alignItems: 'center', marginTop: space.sm, minHeight: 40 },

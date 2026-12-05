@@ -1,7 +1,8 @@
 export { Text, TextInput } from './Text';
 export type { TextProps } from './Text';
 export { PressableScale } from './PressableScale';
-export { Clay, ClayTint, Icon, IconBlob, Badge, Divider, Row } from './Clay';
+export { Clay, ClayTint, Sheen, Icon, IconBlob, Badge, Divider, Row } from './Clay';
+export { Backdrop, Page } from './Backdrop';
 export type { IconName } from './Clay';
 export { ClayButton, IconButton } from './ClayButton';
 export { Field } from './Field';

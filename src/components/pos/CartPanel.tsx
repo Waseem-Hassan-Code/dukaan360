@@ -6,6 +6,7 @@ import { formatMoney, formatPercent, formatQty, type MoneyFormat } from '@/lib/m
 import type { CartTotals, ComputedLine, Discount } from '@/lib/cart';
 import { useCart } from '@/state/cart';
 import { useSettings } from '@/state/settings';
+import { customerWord } from '@/lib/business';
 
 export function CartLineRow({
   line,
@@ -88,16 +89,22 @@ export function CartPanel({
   onCharge,
   onHold,
   onClear,
+  onCustomer,
+  onSaveOrder,
 }: {
   onEditLine: (key: string) => void;
   onDiscount: () => void;
   onCharge: () => void;
   onHold: () => void;
   onClear: () => void;
+  onCustomer: () => void;
+  onSaveOrder: () => void;
 }) {
-  const { totals, cart } = useCart();
+  const { totals, cart, setParty } = useCart();
   const { money, settings } = useSettings();
   const empty = totals.lines.length === 0;
+  const party = cart.party ?? null;
+  const word = customerWord(settings.businessType);
 
   return (
     <View style={styles.panel}>
@@ -113,6 +120,35 @@ export function CartPanel({
           </>
         ) : null}
       </Row>
+
+      {cart.orderRef ? (
+        <Row style={[styles.orderBanner, { marginHorizontal: space.lg }]}>
+          <Icon name="clipboard-check-outline" size={20} color={colors.plum} />
+          <Text variant="label" color={colors.plum} style={{ flex: 1 }}>
+            {cart.orderRef.type === 'quote' ? 'Converting quotation' : 'Delivering order'} {cart.orderRef.number}. Adjust quantities, then charge.
+          </Text>
+        </Row>
+      ) : null}
+      <PressableScale onPress={onCustomer} pressedScale={0.98} haptic accessibilityLabel={`Choose ${word.toLowerCase()}`} style={{ marginHorizontal: space.lg }}>
+        <Row style={[styles.customer, party ? styles.customerOn : null]}>
+          <Icon name={party ? 'account-check' : 'account-outline'} size={20} color={party ? colors.tealDeep : colors.muted} />
+          <View style={{ flex: 1 }}>
+            <Text variant="label" tone={party ? 'teal' : 'muted'} numberOfLines={1}>
+              {party ? party.name : `Walk-in ${word.toLowerCase()}`}
+            </Text>
+            <Text variant="caption" tone="muted">
+              {party ? 'Bill goes on their account' : 'Tap to sell on account / credit'}
+            </Text>
+          </View>
+          {party ? (
+            <PressableScale onPress={() => setParty(null)} hitSlop={10} accessibilityLabel="Remove customer" pressedScale={0.85}>
+              <Icon name="close-circle" size={20} color={colors.muted} />
+            </PressableScale>
+          ) : (
+            <Icon name="chevron-right" size={20} color={colors.faint} />
+          )}
+        </Row>
+      </PressableScale>
 
       {empty ? (
         <EmptyState icon="cart-outline" title="Cart is empty" message="Tap a product or scan a barcode to start a sale." />
@@ -139,6 +175,9 @@ export function CartPanel({
             </Row>
           </PressableScale>
           <TotalsBlock totals={totals} money={money} taxLabel={settings.taxLabel} />
+          {!cart.orderRef ? (
+            <ClayButton label="Save as quotation or order" icon="clipboard-text-outline" variant="ghost" size="sm" onPress={onSaveOrder} />
+          ) : null}
           <ClayButton
             label={`Charge ${formatMoney(totals.total, money)}`}
             icon="cash-fast"
@@ -168,4 +207,17 @@ const styles = StyleSheet.create({
     backgroundColor: colors.successSoft,
   },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  customer: {
+    paddingHorizontal: space.md,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    backgroundColor: colors.sunken,
+  },
+  customerOn: { backgroundColor: colors.tealSoft },
+  orderBanner: {
+    paddingHorizontal: space.md,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+    backgroundColor: colors.plumSoft,
+  },
 });

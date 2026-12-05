@@ -15,8 +15,10 @@ import Animated, {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, coloredShadow, DURATION, EASING, enterUp, popIn, radius, shadows, space, SPRING } from '@/theme';
-import { Chip, Clay, ClayButton, ClaySwitch, Field, Icon, ListRow, Row, Segmented, Text, type IconName } from '@/components/ui';
+import { Backdrop, Chip, Clay, ClayButton, ClaySwitch, Field, Icon, ListRow, Row, Segmented, Text, type IconName } from '@/components/ui';
 import { useSettings } from '@/state/settings';
+import { BusinessTypePicker } from '@/components/BusinessTypePicker';
+import type { BusinessType } from '@/lib/business';
 import { useDb } from '@/db/hooks';
 import { seedSampleData } from '@/db/seed';
 import { currencyInfo } from '@/lib/currencies';
@@ -100,6 +102,8 @@ export default function Onboarding() {
   const [rate, setRate] = useState(settings.taxRate ? String(settings.taxRate / 100) : '');
   const [mode, setMode] = useState(settings.taxMode);
   const [demo, setDemo] = useState(true);
+  const [bizType, setBizType] = useState<BusinessType | null>(settings.businessType);
+  const [brands, setBrands] = useState(settings.brands);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cur = currencyInfo(settings.currency);
@@ -115,6 +119,10 @@ export default function Onboarding() {
     if (step === 1) {
       if (!name.trim()) return setError('Enter your shop or business name');
       update({ businessName: name.trim(), phone: phone.trim() });
+    }
+    if (step === 2) {
+      if (!bizType) return setError('Choose what kind of business you run');
+      update({ businessType: bizType, brands: brands.trim() });
     }
     setStep((s) => s + 1);
   };
@@ -139,12 +147,13 @@ export default function Onboarding() {
 
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Backdrop />
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.xl }]}
         keyboardShouldPersistTaps="handled"
       >
         <Row style={{ justifyContent: 'space-between' }}>
-          <Dots step={step} count={3} />
+          <Dots step={step} count={4} />
           {step > 0 ? (
             <ClayButton label="Back" variant="ghost" size="sm" icon="chevron-left" onPress={() => setStep((s) => s - 1)} />
           ) : null}
@@ -208,6 +217,32 @@ export default function Onboarding() {
         ) : null}
 
         {step === 2 ? (
+          <Animated.View key="s2b" entering={FadeInRight.duration(DURATION.medium3)} exiting={FadeOutLeft.duration(DURATION.short4)} style={styles.step}>
+            <View style={{ gap: 4 }}>
+              <Text variant="title">Your business</Text>
+              <Text variant="body" tone="muted">
+                This sets sensible defaults. Every business can still sell retail or wholesale, and buy or sell on credit.
+              </Text>
+            </View>
+            <BusinessTypePicker
+              value={bizType}
+              brands={brands}
+              onChange={(t) => {
+                setBizType(t);
+                setError(null);
+              }}
+              onBrandsChange={setBrands}
+            />
+            {error ? (
+              <Text variant="label" tone="danger">
+                {error}
+              </Text>
+            ) : null}
+            <ClayButton label="Continue" size="lg" iconRight="arrow-right" onPress={next} full />
+          </Animated.View>
+        ) : null}
+
+        {step === 3 ? (
           <Animated.View key="s2" entering={FadeInRight.duration(DURATION.medium3)} exiting={FadeOutLeft.duration(DURATION.short4)} style={styles.step}>
             <View style={{ gap: 4 }}>
               <Text variant="title">Tax</Text>

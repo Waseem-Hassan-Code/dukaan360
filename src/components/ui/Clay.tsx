@@ -9,6 +9,7 @@ import {
   coloredOuterShadow,
   colors,
   radius,
+  SHEEN,
   space,
   type ClayVariant,
 } from '@/theme';
@@ -29,13 +30,36 @@ type ClayProps = ViewProps & {
   children?: ReactNode;
 };
 
-/** The basic clay surface: a rounded card with soft inner and outer shadows. */
+/** Light falling on glass: a soft white gradient over the top of a surface. */
+export function Sheen({ rounded = 'lg', strength = 1 }: { rounded?: keyof typeof radius; strength?: number }) {
+  const stops: [string, string, string] =
+    strength === 1
+      ? SHEEN
+      : [`rgba(255,255,255,${0.55 * strength})`, `rgba(255,255,255,${0.12 * strength})`, 'rgba(255,255,255,0)'];
+  return (
+    <LinearGradient
+      pointerEvents="none"
+      colors={stops}
+      locations={[0, 0.38, 0.75]}
+      start={{ x: 0.2, y: 0 }}
+      end={{ x: 0.5, y: 1 }}
+      style={[StyleSheet.absoluteFill, { borderRadius: radius[rounded] }]}
+    />
+  );
+}
+
+/**
+ * The basic surface: clay depth (soft outer shadow, inner highlight and shade)
+ * on frosted glass (translucent fill, light rim, top sheen).
+ */
 export function Clay({ variant = 'raised', color, rounded = 'lg', padded = true, style, children, ...rest }: ClayProps) {
+  const glossy = (variant === 'raised' || variant === 'float') && !color;
   return (
     <View
       {...rest}
       style={[claySurface(variant, color), { borderRadius: radius[rounded] }, padded && styles.padded, style]}
     >
+      {glossy ? <Sheen rounded={rounded} /> : null}
       {children}
     </View>
   );
@@ -65,6 +89,7 @@ export function ClayTint({
         style={[StyleSheet.absoluteFill, { borderRadius: radius[rounded] }]}
         pointerEvents="none"
       />
+      <Sheen rounded={rounded} strength={0.55} />
       {/* Inner highlight/shade sits above the gradient so it stays visible. */}
       <View
         pointerEvents="none"

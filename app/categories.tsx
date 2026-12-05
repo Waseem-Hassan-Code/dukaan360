@@ -3,7 +3,7 @@ import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, enterItem, layoutTransition, radius, shadows, space } from '@/theme';
-import { ClayButton, EmptyState, Field, Header, Icon, PressableScale, Row, Sheet, Text } from '@/components/ui';
+import { Backdrop, ClayButton, EmptyState, Field, Header, Icon, PressableScale, Row, Sheet, Text } from '@/components/ui';
 import { useDb, useQuery } from '@/db/hooks';
 import { CATEGORY_COLORS, createCategory, deleteCategory, listCategories, updateCategory } from '@/db/categories';
 import type { Category } from '@/db/types';
@@ -49,6 +49,7 @@ export default function Categories() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Backdrop />
       <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + 110 }]}>
         <Header title="Categories" subtitle="Colours show on product tiles" back />
         {categories && categories.length === 0 ? (
@@ -113,7 +114,18 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     boxShadow: 'inset -3px -4px 6px rgba(0,0,0,0.18), inset 3px 3px 5px rgba(255,255,255,0.35)',
   },
-  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: colors.bg },
+  bar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: space.lg,
+    paddingTop: space.md,
+    backgroundColor: colors.glassStrong,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    boxShadow: shadows.float,
+  },
   colorDot: {
     width: 44,
     height: 44,

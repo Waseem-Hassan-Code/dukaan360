@@ -15,13 +15,16 @@ export default function TabsLayout() {
         // Material 3 "fade through" between top-level destinations.
         animation: 'fade',
         sceneStyle: { backgroundColor: colors.bg },
+        lazy: true,
       }}
     >
       <Tabs.Screen name="index" />
+      <Tabs.Screen name="parties" />
       <Tabs.Screen name="sell" />
       <Tabs.Screen name="products" />
       <Tabs.Screen name="sales" />
-      <Tabs.Screen name="settings" />
+      {/* Reached from the gear on Home; not shown in the tab bar. */}
+      <Tabs.Screen name="settings" options={{ href: null }} />
     </Tabs>
   );
 }

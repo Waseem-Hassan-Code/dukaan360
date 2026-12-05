@@ -5,10 +5,16 @@ import { currencyInfo } from '@/lib/currencies';
 import type { PricingSettings, TaxMode } from '@/lib/cart';
 import type { MoneyFormat } from '@/lib/money';
 import type { ReceiptBusiness } from '@/lib/receiptHtml';
+import { brandsLine, type BusinessType } from '@/lib/business';
+import type { DocumentExtras } from '@/lib/documentHtml';
 import { configureFeedback } from './feedback';
 
 export type Settings = {
   onboarded: boolean;
+  /** null until the owner has chosen (older installs are asked once on Home). */
+  businessType: BusinessType | null;
+  /** Companies a distributor supplies for, e.g. "Nestlé, Sufi". */
+  brands: string;
   businessName: string;
   address: string;
   phone: string;
@@ -27,6 +33,24 @@ export type Settings = {
 
   receiptFooter: string;
   invoicePrefix: string;
+  purchasePrefix: string;
+  orderPrefix: string;
+  quotePrefix: string;
+  returnPrefix: string;
+  /** Printed at the bottom of A4 invoices, quotations and orders. */
+  invoiceTerms: string;
+  /** Bank / wallet details for customers to pay into. */
+  bankDetails: string;
+  quoteValidDays: number;
+
+  /** Warn about batches expiring within this many days. */
+  expiryAlertDays: number;
+  countPrefix: string;
+  /** Label sheet or roll size (see LABEL_LAYOUTS). */
+  labelLayout: string;
+  labelShowPrice: boolean;
+  labelShowName: boolean;
+  labelShowBusiness: boolean;
 
   beep: boolean;
   haptics: boolean;
@@ -51,6 +75,8 @@ export function defaultSettings(): Settings {
   const { currency } = deviceDefaults();
   return {
     onboarded: false,
+    businessType: null,
+    brands: '',
     businessName: '',
     address: '',
     phone: '',
@@ -64,6 +90,19 @@ export function defaultSettings(): Settings {
     taxMode: 'exclusive',
     receiptFooter: 'Thank you for shopping with us!',
     invoicePrefix: 'INV-',
+    purchasePrefix: 'PUR-',
+    orderPrefix: 'SO-',
+    quotePrefix: 'QT-',
+    returnPrefix: 'RET-',
+    invoiceTerms: '',
+    bankDetails: '',
+    quoteValidDays: 7,
+    expiryAlertDays: 30,
+    countPrefix: 'CNT-',
+    labelLayout: 'a4-3x8',
+    labelShowPrice: true,
+    labelShowName: true,
+    labelShowBusiness: false,
     beep: true,
     haptics: true,
     hardwareScanner: false,
@@ -89,6 +128,7 @@ type SettingsApi = {
   money: MoneyFormat;
   pricing: PricingSettings;
   business: ReceiptBusiness;
+  docExtras: DocumentExtras;
 };
 
 const SettingsContext = createContext<SettingsApi | null>(null);
@@ -133,7 +173,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         taxId: settings.taxId,
         taxLabel: settings.taxLabel,
         footer: settings.receiptFooter,
+        tagline: brandsLine(settings.businessType, settings.brands),
       },
+      docExtras: { terms: settings.invoiceTerms, bankDetails: settings.bankDetails },
     }),
     [settings, update, locale],
   );

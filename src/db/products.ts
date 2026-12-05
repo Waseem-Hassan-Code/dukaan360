@@ -1,5 +1,6 @@
 import { notifyChange } from './changes';
-import type { Db, Product, ProductInput, SqlValue, StockMovement, StockReason } from './types';
+import type { Db, PackInput, Product, ProductInput, ProductPack, SqlValue, StockMovement, StockReason } from './types';
+import { moveStock } from './stock';
 import { barcodeVariants, INTERNAL_PREFIX, internalEan13, internalSequence } from '../lib/barcode';
 import { nowIso } from '../lib/dates';
 import { roundQty } from '../lib/money';
@@ -24,7 +25,28 @@ type Row = {
   active: number;
   created_at: string;
   updated_at: string;
+  track_expiry?: number;
 };
+
+type PackRow = {
+  id: number;
+  product_id: number;
+  name: string;
+  factor: number;
+  barcode: string | null;
+  retail_price: number | null;
+  wholesale_price: number | null;
+};
+
+const mapPack = (r: PackRow): ProductPack => ({
+  id: r.id,
+  productId: r.product_id,
+  name: r.name,
+  factor: r.factor,
+  barcode: r.barcode,
+  retailPrice: r.retail_price,
+  wholesalePrice: r.wholesale_price,
+});
 
 const SELECT = `SELECT p.*, c.name AS category_name, c.color AS category_color
                   FROM products p LEFT JOIN categories c ON c.id = p.category_id`;
@@ -50,7 +72,29 @@ export function mapProduct(r: Row): Product {
     active: r.active === 1,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
+    trackExpiry: r.track_expiry === 1,
+    packs: [],
   };
+}
+
+/** Loads the packs of the given products into them (one query). */
+export async function attachPacks(db: Db, products: Product[]): Promise<Product[]> {
+  if (products.length === 0) return products;
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const rows =
+    products.length <= 200
+      ? await db.getAllAsync<PackRow>(
+          `SELECT * FROM product_packs WHERE product_id IN (${products.map(() => '?').join(',')}) ORDER BY factor, id`,
+          products.map((p) => p.id),
+        )
+      : await db.getAllAsync<PackRow>('SELECT * FROM product_packs ORDER BY factor, id', []);
+  for (const r of rows) byId.get(r.product_id)?.packs.push(mapPack(r));
+  return products;
+}
+
+export async function listPacks(db: Db, productId: number): Promise<ProductPack[]> {
+  const rows = await db.getAllAsync<PackRow>('SELECT * FROM product_packs WHERE product_id = ? ORDER BY factor, id', [productId]);
+  return rows.map(mapPack);
 }
 
 export type StockFilter = 'all' | 'low' | 'out';
@@ -80,8 +124,11 @@ export async function listProducts(db: Db, q: ProductQuery = {}): Promise<Produc
   const search = q.search?.trim();
   if (search) {
     const like = `%${escapeLike(search)}%`;
-    where.push(`(p.name LIKE ? ESCAPE '\\' OR p.sku LIKE ? ESCAPE '\\' OR p.barcode LIKE ? ESCAPE '\\')`);
-    params.push(like, like, `${escapeLike(search)}%`);
+    where.push(
+      `(p.name LIKE ? ESCAPE '\\' OR p.sku LIKE ? ESCAPE '\\' OR p.barcode LIKE ? ESCAPE '\\'
+        OR EXISTS (SELECT 1 FROM product_packs k WHERE k.product_id = p.id AND k.barcode = ?))`,
+    );
+    params.push(like, like, `${escapeLike(search)}%`, search);
   }
   const sql = `${SELECT}${where.length ? ` WHERE ${where.join(' AND ')}` : ''}
                ORDER BY ${search ? `CASE WHEN p.barcode = ? OR p.sku = ? THEN 0 WHEN p.name LIKE ? ESCAPE '\\' THEN 1 ELSE 2 END,` : ''}
@@ -90,16 +137,27 @@ export async function listProducts(db: Db, q: ProductQuery = {}): Promise<Produc
   if (search) params.push(search, search, `${escapeLike(search)}%`);
   params.push(q.limit ?? 500);
   const rows = await db.getAllAsync<Row>(sql, params);
-  return rows.map(mapProduct);
+  return attachPacks(db, rows.map(mapProduct));
 }
 
 export async function getProduct(db: Db, id: number): Promise<Product | null> {
   const row = await db.getFirstAsync<Row>(`${SELECT} WHERE p.id = ?`, [id]);
-  return row ? mapProduct(row) : null;
+  if (!row) return null;
+  const [p] = await attachPacks(db, [mapProduct(row)]);
+  return p;
 }
 
-/** Looks a scanned code up by barcode (UPC/EAN variants), then by SKU. */
+/** Looks a scanned code up by barcode (UPC/EAN variants), then by SKU. Product codes only. */
 export async function findByCode(db: Db, code: string): Promise<Product | null> {
+  const hit = await lookupCode(db, code);
+  return hit ? hit.product : null;
+}
+
+/**
+ * What a scanned code points at: a product (by barcode, UPC/EAN variants, or
+ * SKU), or one of its packs (a carton's own barcode).
+ */
+export async function lookupCode(db: Db, code: string): Promise<{ product: Product; pack: ProductPack | null } | null> {
   const variants = barcodeVariants(code);
   if (!variants[0]) return null;
   const marks = variants.map(() => '?').join(',');
@@ -107,22 +165,42 @@ export async function findByCode(db: Db, code: string): Promise<Product | null> 
     `${SELECT} WHERE p.active = 1 AND (p.barcode IN (${marks}) OR p.sku = ?) ORDER BY p.barcode IN (${marks}) DESC LIMIT 1`,
     [...variants, variants[0], ...variants],
   );
-  return row ? mapProduct(row) : null;
+  if (row) {
+    const [product] = await attachPacks(db, [mapProduct(row)]);
+    return { product, pack: null };
+  }
+  const packRow = await db.getFirstAsync<PackRow>(
+    `SELECT k.* FROM product_packs k JOIN products p ON p.id = k.product_id
+      WHERE p.active = 1 AND k.barcode IN (${marks}) LIMIT 1`,
+    variants,
+  );
+  if (!packRow) return null;
+  const product = await getProduct(db, packRow.product_id);
+  if (!product) return null;
+  return { product, pack: product.packs.find((k) => k.id === packRow.id) ?? mapPack(packRow) };
 }
 
-export async function barcodeTaken(db: Db, barcode: string, exceptId?: number): Promise<boolean> {
+/** True when a product (other than `exceptId`) or a pack (other than `exceptPackId`) already has this code. */
+export async function barcodeTaken(db: Db, barcode: string, exceptId?: number, exceptPackId?: number): Promise<boolean> {
   const row = await db.getFirstAsync<{ id: number }>('SELECT id FROM products WHERE barcode = ? AND id != ?', [
     barcode,
     exceptId ?? -1,
   ]);
-  return row != null;
+  if (row) return true;
+  const pack = await db.getFirstAsync<{ id: number }>('SELECT id FROM product_packs WHERE barcode = ? AND id != ?', [
+    barcode,
+    exceptPackId ?? -1,
+  ]);
+  return pack != null;
 }
 
 /** Next free in-store EAN-13 (prefix 200). */
 export async function nextInternalBarcode(db: Db): Promise<string> {
   const row = await db.getFirstAsync<{ code: string | null }>(
-    `SELECT MAX(barcode) AS code FROM products WHERE barcode LIKE ? AND length(barcode) = 13`,
-    [`${INTERNAL_PREFIX}%`],
+    `SELECT MAX(code) AS code FROM (
+       SELECT barcode AS code FROM products WHERE barcode LIKE ? AND length(barcode) = 13
+       UNION ALL SELECT barcode FROM product_packs WHERE barcode LIKE ? AND length(barcode) = 13)`,
+    [`${INTERNAL_PREFIX}%`, `${INTERNAL_PREFIX}%`],
   );
   let seq = (row?.code ? internalSequence(row.code) ?? 0 : 0) + 1;
   // Guard against a hand-typed code in the way.
@@ -149,16 +227,78 @@ function clean(input: ProductInput): ProductInput {
   };
 }
 
-export async function createProduct(db: Db, input: ProductInput, openingStock = 0): Promise<number> {
+/** Checks pack rows before anything is written. */
+export function cleanPacks(packs: PackInput[], productBarcode: string | null): PackInput[] {
+  const out = packs
+    .map((k) => ({
+      ...k,
+      name: k.name.trim(),
+      factor: roundQty(k.factor),
+      barcode: k.barcode?.trim() || null,
+      retailPrice: k.retailPrice != null && k.retailPrice > 0 ? k.retailPrice : null,
+      wholesalePrice: k.wholesalePrice != null && k.wholesalePrice > 0 ? k.wholesalePrice : null,
+    }))
+    .filter((k) => k.name || k.factor);
+  const names = new Set<string>();
+  const codes = new Set<string>(productBarcode ? [productBarcode] : []);
+  for (const k of out) {
+    if (!k.name) throw new Error('Give each pack a name, e.g. Carton');
+    if (!(k.factor > 1)) throw new Error(`${k.name}: how many units are in it? (more than 1)`);
+    const key = k.name.toLowerCase();
+    if (names.has(key)) throw new Error(`Two packs are called ${k.name}`);
+    names.add(key);
+    if (k.barcode) {
+      if (codes.has(k.barcode)) throw new Error(`Barcode ${k.barcode} is used twice on this product`);
+      codes.add(k.barcode);
+    }
+  }
+  return out;
+}
+
+/** Replaces a product's packs with the given list (existing ids are updated in place). */
+async function writePacks(db: Db, productId: number, packs: PackInput[], now: string): Promise<void> {
+  const existing = await db.getAllAsync<{ id: number }>('SELECT id FROM product_packs WHERE product_id = ?', [productId]);
+  const keep = new Set(packs.filter((k) => k.id != null).map((k) => k.id as number));
+  for (const e of existing) if (!keep.has(e.id)) await db.runAsync('DELETE FROM product_packs WHERE id = ?', [e.id]);
+  let sort = 0;
+  for (const k of packs) {
+    if (k.barcode && (await barcodeTaken(db, k.barcode, productId, k.id))) {
+      throw new Error(`Another product already uses barcode ${k.barcode}`);
+    }
+    if (k.id != null && existing.some((e) => e.id === k.id)) {
+      await db.runAsync(
+        'UPDATE product_packs SET name = ?, factor = ?, barcode = ?, retail_price = ?, wholesale_price = ?, sort = ? WHERE id = ?',
+        [k.name, k.factor, k.barcode, k.retailPrice, k.wholesalePrice, sort, k.id],
+      );
+    } else {
+      await db.runAsync(
+        `INSERT INTO product_packs (product_id, name, factor, barcode, retail_price, wholesale_price, sort, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [productId, k.name, k.factor, k.barcode, k.retailPrice, k.wholesalePrice, sort, now],
+      );
+    }
+    sort += 1;
+  }
+}
+
+export async function createProduct(
+  db: Db,
+  input: ProductInput,
+  openingStock = 0,
+  packs: PackInput[] = [],
+  openingBatch?: { batchNo: string | null; expiryDate: string | null } | null,
+): Promise<number> {
   const p = clean(input);
+  const packList = cleanPacks(packs, p.barcode);
   if (p.barcode && (await barcodeTaken(db, p.barcode))) throw new Error('Another product already uses this barcode');
   const now = nowIso();
   let id = 0;
   await db.withTransactionAsync(async () => {
     const res = await db.runAsync(
       `INSERT INTO products (name, sku, barcode, category_id, unit, cost_price, retail_price, wholesale_price,
-                             wholesale_min_qty, tax_rate, track_stock, stock_qty, reorder_level, active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+                             wholesale_min_qty, tax_rate, track_stock, stock_qty, reorder_level, active, created_at, updated_at,
+                             track_expiry)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 1, ?, ?, ?)`,
       [
         p.name,
         p.sku,
@@ -171,30 +311,38 @@ export async function createProduct(db: Db, input: ProductInput, openingStock = 
         p.wholesaleMinQty,
         p.taxRate,
         p.trackStock ? 1 : 0,
-        p.trackStock ? roundQty(openingStock) : 0,
         p.reorderLevel,
         now,
         now,
+        p.trackExpiry ? 1 : 0,
       ],
     );
     id = res.lastInsertRowId;
+    await writePacks(db, id, packList, now);
     if (p.trackStock && openingStock !== 0) {
-      await db.runAsync(
-        `INSERT INTO stock_movements (product_id, qty_change, reason, note, created_at) VALUES (?, ?, 'opening', NULL, ?)`,
-        [id, roundQty(openingStock), now],
-      );
+      await moveStock(db, {
+        productId: id,
+        qty: openingStock,
+        reason: 'opening',
+        now,
+        batch: openingBatch ? { ...openingBatch, unitCost: p.costPrice } : null,
+      });
     }
   });
   notifyChange('products', 'stock');
   return id;
 }
 
-export async function updateProduct(db: Db, id: number, input: ProductInput): Promise<void> {
+export async function updateProduct(db: Db, id: number, input: ProductInput, packs?: PackInput[]): Promise<void> {
   const p = clean(input);
+  const packList = packs ? cleanPacks(packs, p.barcode) : null;
   if (p.barcode && (await barcodeTaken(db, p.barcode, id))) throw new Error('Another product already uses this barcode');
+  const now = nowIso();
+  await db.withTransactionAsync(async () => {
   await db.runAsync(
     `UPDATE products SET name = ?, sku = ?, barcode = ?, category_id = ?, unit = ?, cost_price = ?, retail_price = ?,
-            wholesale_price = ?, wholesale_min_qty = ?, tax_rate = ?, track_stock = ?, reorder_level = ?, updated_at = ?
+            wholesale_price = ?, wholesale_min_qty = ?, tax_rate = ?, track_stock = ?, reorder_level = ?, updated_at = ?,
+            track_expiry = COALESCE(?, track_expiry)
       WHERE id = ?`,
     [
       p.name,
@@ -209,11 +357,23 @@ export async function updateProduct(db: Db, id: number, input: ProductInput): Pr
       p.taxRate,
       p.trackStock ? 1 : 0,
       p.reorderLevel,
-      nowIso(),
+      now,
+      p.trackExpiry == null ? null : p.trackExpiry ? 1 : 0,
       id,
     ],
   );
+  if (packList) await writePacks(db, id, packList, now);
+  });
   notifyChange('products');
+}
+
+/** Gives a product or one of its packs an in-store barcode, for labels. Returns the code. */
+export async function assignInternalBarcode(db: Db, productId: number, packId?: number | null): Promise<string> {
+  const code = await nextInternalBarcode(db);
+  if (packId != null) await db.runAsync('UPDATE product_packs SET barcode = ? WHERE id = ? AND barcode IS NULL', [code, packId]);
+  else await db.runAsync('UPDATE products SET barcode = ?, updated_at = ? WHERE id = ? AND barcode IS NULL', [code, nowIso(), productId]);
+  notifyChange('products');
+  return code;
 }
 
 /**
@@ -224,6 +384,7 @@ export async function removeProduct(db: Db, id: number): Promise<'archived' | 'd
   const used = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM sale_items WHERE product_id = ?', [id]);
   if ((used?.n ?? 0) > 0) {
     await db.runAsync('UPDATE products SET active = 0, barcode = NULL, updated_at = ? WHERE id = ?', [nowIso(), id]);
+    await db.runAsync('UPDATE product_packs SET barcode = NULL WHERE product_id = ?', [id]);
     notifyChange('products');
     return 'archived';
   }
@@ -243,11 +404,7 @@ export async function adjustStock(
   const qty = roundQty(change);
   if (qty === 0) return;
   await db.withTransactionAsync(async () => {
-    await db.runAsync('UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ?', [qty, nowIso(), productId]);
-    await db.runAsync(
-      'INSERT INTO stock_movements (product_id, qty_change, reason, note, created_at) VALUES (?, ?, ?, ?, ?)',
-      [productId, qty, reason, note?.trim() || null, nowIso()],
-    );
+    await moveStock(db, { productId, qty, reason, note, now: nowIso() });
   });
   notifyChange('products', 'stock');
 }

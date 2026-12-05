@@ -18,8 +18,12 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#F3EEE8"
       },
-      "permissions": ["android.permission.CAMERA"],
-      "blockedPermissions": ["android.permission.RECORD_AUDIO"]
+      "permissions": [
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -40,7 +44,11 @@
           "resizeMode": "contain",
           "backgroundColor": "#F3EEE8"
         }
-      ]
+      ],
+      "expo-sqlite",
+      "expo-audio",
+      "expo-sharing",
+      "expo-status-bar"
     ]
   }
 }

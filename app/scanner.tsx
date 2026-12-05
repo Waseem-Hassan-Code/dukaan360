@@ -17,18 +17,18 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, EASING, radius, shadows, space, SPRING } from '@/theme';
 import { Clay, ClayButton, Icon, IconBlob, IconButton, Row, Screen, Text } from '@/components/ui';
 import { useDb } from '@/db/hooks';
-import { findByCode } from '@/db/products';
-import { toCartProduct, type Product } from '@/db/types';
+import { lookupCode } from '@/db/products';
+import { toCartProduct, type Product, type ProductPack } from '@/db/types';
 import { useCart } from '@/state/cart';
 import { useSettings } from '@/state/settings';
-import { deliverScan } from '@/state/scanBus';
+import { deliverScan, getCollector, type CollectResult } from '@/state/scanBus';
 import { scanFeedback, warningFeedback } from '@/state/feedback';
 import { cleanScan } from '@/lib/barcode';
 import { formatMoney, formatQty } from '@/lib/money';
 import { priceFor } from '@/lib/cart';
 
-type Mode = 'sell' | 'pick' | 'find';
-type Result = { code: string; product: Product | null; at: number };
+type Mode = 'sell' | 'pick' | 'find' | 'collect';
+type Result = { code: string; product: Product | null; pack?: ProductPack | null; collected?: CollectResult; at: number };
 
 const REPEAT_MS = 1500;
 
@@ -84,19 +84,29 @@ export default function Scanner() {
           router.back();
           return;
         }
-        const product = await findByCode(db, code);
-        if (!product) {
+        if (mode === 'collect') {
+          const collector = getCollector(params.target ?? '');
+          const got = collector ? await collector(code) : null;
+          if (got) scanFeedback();
+          else warningFeedback();
+          setResult({ code, product: null, collected: got, at: now });
+          return;
+        }
+        const hit = await lookupCode(db, code);
+        if (!hit) {
           warningFeedback();
           setResult({ code, product: null, at: now });
           return;
         }
+        const { product, pack } = hit;
         scanFeedback();
         if (mode === 'find') {
           router.replace({ pathname: '/product/[id]', params: { id: String(product.id) } });
           return;
         }
-        cart.add(toCartProduct(product));
-        setResult({ code, product, at: now });
+        // A carton's barcode adds a carton.
+        cart.add(toCartProduct(product, pack?.id ?? null));
+        setResult({ code, product, pack, at: now });
       } finally {
         busy.current = false;
       }
@@ -128,8 +138,18 @@ export default function Scanner() {
     );
   }
 
-  const inCartQty = (id: number) => cart.cart.lines.filter((l) => l.product.id === id).reduce((a, l) => a + l.qty, 0);
-  const title = mode === 'sell' ? 'Scan to sell' : mode === 'pick' ? 'Scan product barcode' : 'Find a product';
+  const inCartQty = (id: number, packId: number | null = null) =>
+    cart.cart.lines.filter((l) => l.product.id === id && (l.product.packId ?? null) === packId).reduce((a, l) => a + l.qty, 0);
+  const title =
+    mode === 'sell'
+      ? 'Scan to sell'
+      : mode === 'pick'
+        ? 'Scan product barcode'
+        : mode === 'collect'
+          ? params.target === 'labels'
+            ? 'Scan to add labels'
+            : 'Scan to count'
+          : 'Find a product';
 
   return (
     <View style={styles.root}>
@@ -175,16 +195,41 @@ export default function Scanner() {
         {result ? (
           <Animated.View key={result.at} entering={FadeInDown.springify().damping(SPRING.snappy.damping)} exiting={FadeOutDown.duration(150)}>
             <Clay rounded="xl" style={{ gap: space.md }}>
-              {result.product ? (
+              {mode === 'collect' ? (
+                <Row>
+                  <IconBlob
+                    name={result.collected ? 'check' : 'help'}
+                    color={result.collected ? colors.success : colors.warning}
+                    soft={result.collected ? colors.successSoft : colors.warningSoft}
+                    size={44}
+                  />
+                  <View style={{ flex: 1 }}>
+                    <Text variant="bodyStrong" numberOfLines={1}>
+                      {result.collected?.title ?? 'Unknown code'}
+                    </Text>
+                    <Text variant="caption" tone="muted" numberOfLines={2}>
+                      {result.collected?.detail ?? result.code}
+                    </Text>
+                  </View>
+                </Row>
+              ) : result.product ? (
                 <Row>
                   <IconBlob name="check" color={colors.success} soft={colors.successSoft} size={44} />
                   <View style={{ flex: 1 }}>
                     <Text variant="bodyStrong" numberOfLines={1}>
                       {result.product.name}
+                      {result.pack ? ` · ${result.pack.name} of ${formatQty(result.pack.factor)}` : ''}
                     </Text>
                     <Text variant="caption" tone="muted">
-                      {formatMoney(priceFor(toCartProduct(result.product), cart.cart.kind, inCartQty(result.product.id)).price, money)} ·{' '}
-                      {formatQty(inCartQty(result.product.id))} in cart
+                      {formatMoney(
+                        priceFor(
+                          toCartProduct(result.product, result.pack?.id ?? null),
+                          cart.cart.kind,
+                          Math.max(1, inCartQty(result.product.id, result.pack?.id ?? null)),
+                        ).price,
+                        money,
+                      )}{' '}
+                      · {formatQty(inCartQty(result.product.id, result.pack?.id ?? null))} {result.pack ? result.pack.name : result.product.unit} in cart
                     </Text>
                   </View>
                 </Row>
@@ -211,6 +256,7 @@ export default function Scanner() {
             </Clay>
           </Animated.View>
         ) : null}
+        {mode === 'collect' ? <ClayButton label="Done" icon="check" onPress={() => router.back()} full /> : null}
         {mode === 'sell' ? (
           <Row>
             <View style={styles.summary}>

@@ -4,6 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, DURATION, EASING, radius, shadows, space } from '@/theme';
 import { IconButton } from './ClayButton';
+import { Sheen } from './Clay';
 import { Text } from './Text';
 
 /**
@@ -99,6 +100,7 @@ export function Sheet({
             panel,
           ]}
         >
+          <Sheen rounded="xl" />
           {!wide ? <View style={styles.grabber} /> : null}
           {body}
         </Animated.View>
@@ -111,7 +113,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
   rootWide: { justifyContent: 'center', alignItems: 'center' },
   panel: {
-    backgroundColor: colors.bg,
+    backgroundColor: colors.glassStrong,
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     boxShadow: shadows.float,

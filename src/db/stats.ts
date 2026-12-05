@@ -11,6 +11,9 @@ export type PeriodSummary = {
   items: number;
   avgTicket: Money;
   wholesaleRevenue: Money;
+  /** Value of customer returns in the period (already taken off revenue). */
+  returns: Money;
+  returnCount: number;
 };
 
 export async function periodSummary(db: Db, fromIso: string, toIso?: string): Promise<PeriodSummary> {
@@ -32,15 +35,26 @@ export async function periodSummary(db: Db, fromIso: string, toIso?: string): Pr
       WHERE status = 'completed' AND created_at >= ? AND created_at < ?`,
     [fromIso, toIso ?? '9999'],
   );
+  // Customer returns in the same period reduce revenue, tax and profit.
+  const ret = await db.getFirstAsync<{ total: number; tax: number; cost: number; n: number }>(
+    `SELECT COALESCE(SUM(total), 0) AS total, COALESCE(SUM(tax), 0) AS tax, COALESCE(SUM(cost), 0) AS cost, COUNT(*) AS n
+       FROM returns WHERE side = 'sale' AND created_at >= ? AND created_at < ?`,
+    [fromIso, toIso ?? '9999'],
+  );
   const n = row?.n ?? 0;
+  const rTotal = ret?.total ?? 0;
+  const rTax = ret?.tax ?? 0;
+  const rCost = ret?.cost ?? 0;
   return {
     salesCount: n,
-    revenue: row?.revenue ?? 0,
-    profit: row?.profit ?? 0,
-    tax: row?.tax ?? 0,
+    revenue: (row?.revenue ?? 0) - rTotal,
+    profit: (row?.profit ?? 0) - (rTotal - rTax - rCost),
+    tax: (row?.tax ?? 0) - rTax,
     items: row?.items ?? 0,
     avgTicket: n > 0 ? Math.round((row?.revenue ?? 0) / n) : 0,
     wholesaleRevenue: row?.ws ?? 0,
+    returns: rTotal,
+    returnCount: ret?.n ?? 0,
   };
 }
 
@@ -64,6 +78,14 @@ export async function dailyTotals(db: Db, days = 7, now: Date = new Date()): Pro
       b.revenue += r.total;
       b.count += 1;
     }
+  }
+  const returns = await db.getAllAsync<{ created_at: string; total: number }>(
+    `SELECT created_at, total FROM returns WHERE side = 'sale' AND created_at >= ?`,
+    [start.toISOString()],
+  );
+  for (const r of returns) {
+    const b = buckets.get(dayKey(new Date(r.created_at)));
+    if (b) b.revenue -= r.total;
   }
   return [...buckets.values()];
 }
@@ -95,4 +117,35 @@ export async function stockAlerts(db: Db, limit = 5): Promise<StockAlerts> {
   const out = await listProducts(db, { stock: 'out', limit });
   const low = await listProducts(db, { stock: 'low', limit });
   return { low: [...out, ...low].slice(0, limit), lowCount: counts?.low ?? 0, outCount: counts?.out ?? 0 };
+}
+
+export type MoneyFlow = {
+  /** Money that came in: walk-in sales plus payments received on credit accounts. */
+  received: Money;
+  /** Money paid out to suppliers and other accounts. */
+  paidOut: Money;
+  /** Sales put on customers' accounts and not paid yet. */
+  soldOnCredit: Money;
+};
+
+export async function moneyFlow(db: Db, fromIso: string, toIso = '9999'): Promise<MoneyFlow> {
+  const row = await db.getFirstAsync<{ walkin: number; inn: number; out: number; credit: number; refunds: number }>(
+    `SELECT
+       (SELECT COALESCE(SUM(paid - change_due), 0) FROM sales
+         WHERE status = 'completed' AND party_id IS NULL AND created_at >= ? AND created_at < ?) AS walkin,
+       (SELECT COALESCE(SUM(-amount), 0) FROM party_ledger
+         WHERE type = 'payment_in' AND created_at >= ? AND created_at < ?) AS inn,
+       (SELECT COALESCE(SUM(amount), 0) FROM party_ledger
+         WHERE type = 'payment_out' AND created_at >= ? AND created_at < ?) AS out,
+       (SELECT COALESCE(SUM(MAX(total - paid, 0)), 0) FROM sales
+         WHERE status = 'completed' AND party_id IS NOT NULL AND created_at >= ? AND created_at < ?) AS credit,
+       (SELECT COALESCE(SUM(refunded), 0) FROM returns
+         WHERE side = 'sale' AND party_id IS NULL AND created_at >= ? AND created_at < ?) AS refunds`,
+    [fromIso, toIso, fromIso, toIso, fromIso, toIso, fromIso, toIso, fromIso, toIso],
+  );
+  return {
+    received: (row?.walkin ?? 0) + (row?.inn ?? 0),
+    paidOut: (row?.out ?? 0) + (row?.refunds ?? 0),
+    soldOnCredit: row?.credit ?? 0,
+  };
 }

@@ -1,74 +1,88 @@
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, enterItem, enterUp, radius, shadows, space } from '@/theme';
+import { colors, enterItem, enterUp, space } from '@/theme';
 import {
   AnimatedNumber,
+  Backdrop,
   Badge,
   Clay,
   ClayButton,
   ClayTint,
+  Divider,
   Field,
   Icon,
   IconButton,
   PressableScale,
   Row,
   Text,
-  type IconName,
 } from '@/components/ui';
 import { TotalsBlock } from '@/components/pos/CartPanel';
-import { useDb } from '@/db/hooks';
+import { BalanceText, PartyAvatar, PartyPicker } from '@/components/parties/PartyBits';
+import { PaymentMethodPicker } from '@/components/PaymentMethodPicker';
+import { useDb, useQuery } from '@/db/hooks';
 import { completeSale } from '@/db/sales';
+import { partyBalance } from '@/db/parties';
 import type { PaymentMethod } from '@/db/types';
 import { useCart } from '@/state/cart';
 import { useSettings } from '@/state/settings';
-import { errorFeedback, successFeedback, tapFeedback } from '@/state/feedback';
+import { errorFeedback, successFeedback } from '@/state/feedback';
+import { balanceAfterSale, overCreditLimit, quickPayments } from '@/lib/credit';
+import { customerWord } from '@/lib/business';
 import { formatMoney, moneyToInput, parseMoney } from '@/lib/money';
 import { quickCashOptions } from '@/lib/quickCash';
-
-const METHODS: Array<{ value: PaymentMethod; label: string; icon: IconName }> = [
-  { value: 'cash', label: 'Cash', icon: 'cash' },
-  { value: 'card', label: 'Card', icon: 'credit-card-outline' },
-  { value: 'mobile', label: 'Mobile wallet', icon: 'cellphone' },
-  { value: 'bank', label: 'Bank transfer', icon: 'bank-outline' },
-  { value: 'other', label: 'Other', icon: 'dots-horizontal-circle-outline' },
-];
 
 export default function Checkout() {
   const db = useDb();
   const insets = useSafeAreaInsets();
-  const { totals, cart, clear, setCustomer, setNote } = useCart();
+  const { totals, cart, clear, setCustomer, setNote, setParty } = useCart();
   const { settings, money } = useSettings();
   const [method, setMethod] = useState<PaymentMethod>('cash');
   const [cash, setCash] = useState('');
+  const [received, setReceived] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [more, setMore] = useState(!!cart.customerName || !!cart.note);
+  const [picking, setPicking] = useState(false);
   const shake = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
 
+  const party = cart.party ?? null;
+  const word = customerWord(settings.businessType);
+  const { data: previous } = useQuery(
+    (d) => (party ? partyBalance(d, party.id) : Promise.resolve(0)),
+    [party?.id],
+    ['parties', 'payments'],
+  );
+  const prev = previous ?? 0;
+
   const total = totals.total;
-  const paid = method === 'cash' ? (parseMoney(cash) ?? 0) : total;
-  const change = Math.max(0, paid - total);
-  const short = method === 'cash' && paid < total;
-  const quick = useMemo(() => quickCashOptions(total, settings.decimals), [total, settings.decimals]);
   const accent = cart.kind === 'wholesale' ? colors.teal : colors.primary;
 
-  const complete = async () => {
-    if (totals.lines.length === 0) return router.back();
-    if (short) {
-      errorFeedback();
-      shake.value = withSequence(
-        withTiming(-10, { duration: 50 }),
-        withTiming(10, { duration: 50 }),
-        withTiming(-6, { duration: 50 }),
-        withTiming(0, { duration: 50 }),
-      );
-      setError(cash ? 'Cash received is less than the total' : 'Enter the cash received');
-      return;
-    }
+  // Walk-in
+  const paidWalkIn = method === 'cash' ? (parseMoney(cash) ?? 0) : total;
+  const change = Math.max(0, paidWalkIn - total);
+  const short = !party && method === 'cash' && paidWalkIn < total;
+  const quick = useMemo(() => quickCashOptions(total, settings.decimals), [total, settings.decimals]);
+
+  // Credit account
+  const receivedValue = parseMoney(received) ?? 0;
+  const after = balanceAfterSale(prev, total, receivedValue);
+  const overLimit = party ? overCreditLimit(party.creditLimit, after) : false;
+
+  const shakeIt = () => {
+    errorFeedback();
+    shake.value = withSequence(
+      withTiming(-10, { duration: 50 }),
+      withTiming(10, { duration: 50 }),
+      withTiming(-6, { duration: 50 }),
+      withTiming(0, { duration: 50 }),
+    );
+  };
+
+  const finish = async () => {
     setBusy(true);
     setError(null);
     try {
@@ -77,8 +91,10 @@ export default function Checkout() {
         currency: settings.currency,
         taxMode: settings.taxMode,
         paymentMethod: method,
-        paid,
-        customerName: cart.customerName,
+        paid: party ? receivedValue : paidWalkIn,
+        partyId: party?.id ?? null,
+        orderId: cart.orderRef?.id ?? null,
+        customerName: party ? undefined : cart.customerName,
         note: cart.note,
         numberPrefix: settings.invoicePrefix,
       });
@@ -92,8 +108,35 @@ export default function Checkout() {
     }
   };
 
+  const complete = () => {
+    if (totals.lines.length === 0) return router.back();
+    if (short) {
+      shakeIt();
+      setError(cash ? 'Cash received is less than the total. To leave a balance, choose a customer account.' : 'Enter the cash received');
+      return;
+    }
+    if (party && received.trim() && parseMoney(received) == null) {
+      shakeIt();
+      setError('Enter a valid amount');
+      return;
+    }
+    if (overLimit && party?.creditLimit != null) {
+      Alert.alert(
+        'Over the credit limit',
+        `${party.name} will owe ${formatMoney(after, money)}, above their limit of ${formatMoney(party.creditLimit, money)}.`,
+        [
+          { text: 'Go back', style: 'cancel' },
+          { text: 'Sell anyway', onPress: finish },
+        ],
+      );
+      return;
+    }
+    finish();
+  };
+
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: colors.bg }}>
+      <Backdrop />
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingTop: insets.top + space.md, paddingBottom: insets.bottom + space.xl }]}
         keyboardShouldPersistTaps="handled"
@@ -104,13 +147,14 @@ export default function Checkout() {
           <Text variant="title" style={{ flex: 1 }}>
             Checkout
           </Text>
+          {cart.orderRef ? <Badge label={cart.orderRef.number} tone="plum" icon="clipboard-check-outline" /> : null}
           {cart.kind === 'wholesale' ? <Badge label="Wholesale" tone="teal" icon="truck-outline" /> : null}
         </Row>
 
         <Animated.View entering={enterUp()}>
           <ClayTint color={accent} rounded="xl" style={styles.hero}>
             <Text variant="label" color="rgba(255,255,255,0.85)">
-              Amount due
+              {party ? 'This bill' : 'Amount due'}
             </Text>
             <AnimatedNumber
               value={total}
@@ -126,50 +170,119 @@ export default function Checkout() {
           </ClayTint>
         </Animated.View>
 
+        {/* Who is buying */}
         <Animated.View entering={enterItem(1)}>
-          <Clay rounded="xl">
+          <PressableScale onPress={() => setPicking(true)} pressedScale={0.98} haptic accessibilityLabel={`Choose ${word.toLowerCase()}`}>
+            <Clay rounded="xl">
+              {party ? (
+                <Row gap={space.md}>
+                  <PartyAvatar name={party.name} id={party.id} />
+                  <View style={{ flex: 1 }}>
+                    <Text variant="bodyStrong">{party.name}</Text>
+                    <Text variant="caption" tone="muted">
+                      On account · tap to change
+                    </Text>
+                  </View>
+                  <BalanceText balance={prev} money={money} />
+                </Row>
+              ) : (
+                <Row gap={space.md}>
+                  <View style={styles.walkIcon}>
+                    <Icon name="walk" size={22} color={colors.inkSoft} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="bodyStrong">Walk-in {word.toLowerCase()}</Text>
+                    <Text variant="caption" tone="muted">
+                      Choose an account to sell on credit or take part payment
+                    </Text>
+                  </View>
+                  <Icon name="chevron-right" color={colors.faint} />
+                </Row>
+              )}
+            </Clay>
+          </PressableScale>
+        </Animated.View>
+
+        <Animated.View entering={enterItem(2)}>
+          <Clay rounded="xl" style={{ gap: 4 }}>
             <TotalsBlock totals={totals} money={money} taxLabel={settings.taxLabel} />
+            {party ? (
+              <>
+                <Divider />
+                <SumLine label="Bill total" value={formatMoney(total, money)} />
+                <SumLine
+                  label={prev >= 0 ? 'Previous balance' : 'Advance with you'}
+                  value={`${prev < 0 ? '−' : ''}${formatMoney(Math.abs(prev), money)}`}
+                />
+                <SumLine label="Total due" value={formatMoney(Math.max(0, prev + total), money)} strong />
+              </>
+            ) : null}
           </Clay>
         </Animated.View>
 
-        <Animated.View entering={enterItem(2)} style={{ gap: space.sm }}>
+        <Animated.View entering={enterItem(3)} style={{ gap: space.sm }}>
           <Text variant="subheading">Payment method</Text>
-          <View style={styles.methods}>
-            {METHODS.map((m) => {
-              const active = m.value === method;
-              return (
-                <PressableScale
-                  key={m.value}
-                  style={styles.methodWrap}
-                  pressedScale={0.95}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: active }}
-                  onPress={() => {
-                    tapFeedback();
-                    setMethod(m.value);
-                    setError(null);
-                  }}
-                >
-                  <View
-                    style={[
-                      styles.method,
-                      active
-                        ? { backgroundColor: accent, boxShadow: `4px 8px 16px ${accent}55, inset -3px -4px 8px rgba(0,0,0,0.16), inset 3px 3px 6px rgba(255,255,255,0.3)` }
-                        : null,
-                    ]}
-                  >
-                    <Icon name={m.icon} size={22} color={active ? colors.white : colors.inkSoft} />
-                    <Text variant="label" color={active ? colors.white : colors.inkSoft} numberOfLines={1}>
-                      {m.label}
-                    </Text>
-                  </View>
-                </PressableScale>
-              );
-            })}
-          </View>
+          <PaymentMethodPicker
+            value={method}
+            onChange={(m) => {
+              setMethod(m);
+              setError(null);
+            }}
+            accent={accent}
+          />
         </Animated.View>
 
-        {method === 'cash' ? (
+        {party ? (
+          <Animated.View entering={FadeIn.duration(200)} style={[{ gap: space.md }, shakeStyle]}>
+            <Field
+              label="Received now"
+              value={received}
+              onChangeText={(t) => {
+                setReceived(t);
+                setError(null);
+              }}
+              keyboardType="decimal-pad"
+              placeholder="0 (all on credit)"
+              prefix={settings.currency}
+              variant="heading"
+              style={{ fontSize: 22 }}
+              error={error}
+            />
+            <Row style={{ flexWrap: 'wrap' }}>
+              {quickPayments(total, prev, 'sale').map((q) => (
+                <ClayButton
+                  key={q.label}
+                  label={q.amount > 0 ? `${q.label} · ${formatMoney(q.amount, money, { compact: true })}` : q.label}
+                  size="sm"
+                  variant="neutral"
+                  onPress={() => {
+                    setReceived(q.amount > 0 ? moneyToInput(q.amount, settings.decimals) : '');
+                    setError(null);
+                  }}
+                />
+              ))}
+            </Row>
+            <Clay rounded="lg" color={after > 0 ? 'rgba(210, 71, 63, 0.10)' : 'rgba(62, 158, 104, 0.12)'} style={styles.change}>
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyStrong" tone={after > 0 ? 'danger' : 'success'}>
+                  {after > 0 ? 'Remaining on account' : after < 0 ? 'Advance (you owe them)' : 'Fully settled'}
+                </Text>
+                {overLimit && party.creditLimit != null ? (
+                  <Text variant="caption" tone="danger">
+                    Over the credit limit of {formatMoney(party.creditLimit, money)}
+                  </Text>
+                ) : null}
+              </View>
+              <AnimatedNumber
+                value={Math.abs(after)}
+                format={(v) => formatMoney(v, money)}
+                variant="heading"
+                tone={after > 0 ? 'danger' : 'success'}
+                duration={300}
+              />
+            </Clay>
+          </Animated.View>
+        ) : method === 'cash' ? (
           <Animated.View entering={FadeIn.duration(200)} style={[{ gap: space.md }, shakeStyle]}>
             <Field
               label="Cash received"
@@ -199,12 +312,12 @@ export default function Checkout() {
                 />
               ))}
             </View>
-            <Clay rounded="lg" color={short ? colors.dangerSoft : colors.successSoft} style={styles.change}>
+            <Clay rounded="lg" color={short ? 'rgba(210, 71, 63, 0.10)' : 'rgba(62, 158, 104, 0.12)'} style={styles.change}>
               <Text variant="bodyStrong" tone={short ? 'danger' : 'success'}>
                 {short ? 'Still to pay' : 'Change to give'}
               </Text>
               <AnimatedNumber
-                value={short ? total - paid : change}
+                value={short ? total - paidWalkIn : change}
                 format={(v) => formatMoney(v, money)}
                 variant="heading"
                 tone={short ? 'danger' : 'success'}
@@ -214,29 +327,31 @@ export default function Checkout() {
           </Animated.View>
         ) : null}
 
-        <PressableScale onPress={() => setMore((m) => !m)} pressedScale={0.98} accessibilityLabel="Customer and note">
+        <PressableScale onPress={() => setMore((m) => !m)} pressedScale={0.98} accessibilityLabel="Name and note">
           <Row>
             <Icon name={more ? 'chevron-down' : 'chevron-right'} color={colors.muted} />
             <Text variant="label" tone="muted">
-              Customer name and note (optional)
+              {party ? 'Note (optional)' : 'Customer name and note (optional)'}
             </Text>
           </Row>
         </PressableScale>
         {more ? (
           <Animated.View entering={enterUp()} style={{ gap: space.md }}>
-            <Field label="Customer" value={cart.customerName} onChangeText={setCustomer} icon="account-outline" placeholder="Walk-in customer" />
+            {!party ? (
+              <Field label="Customer" value={cart.customerName} onChangeText={setCustomer} icon="account-outline" placeholder="Walk-in customer" />
+            ) : null}
             <Field label="Note" value={cart.note} onChangeText={setNote} placeholder="Shown on the receipt" />
           </Animated.View>
         ) : null}
 
-        {error && method !== 'cash' ? (
+        {error && !party && method !== 'cash' ? (
           <Text variant="label" tone="danger">
             {error}
           </Text>
         ) : null}
 
         <ClayButton
-          label={busy ? 'Saving…' : `Complete sale`}
+          label={busy ? 'Saving…' : party && receivedValue === 0 ? 'Sell on credit' : 'Complete sale'}
           icon="check-circle-outline"
           size="lg"
           variant={cart.kind === 'wholesale' ? 'teal' : 'success'}
@@ -245,23 +360,49 @@ export default function Checkout() {
           full
         />
       </ScrollView>
+
+      <PartyPicker
+        visible={picking}
+        onClose={() => setPicking(false)}
+        onPick={(p) => {
+          setPicking(false);
+          setReceived('');
+          setError(null);
+          setParty(p ? { id: p.id, name: p.name, phone: p.phone, priceTier: p.priceTier, creditLimit: p.creditLimit } : null);
+        }}
+        kind="customer"
+        money={money}
+        allowWalkIn
+        title={`Choose ${word.toLowerCase()}`}
+      />
     </KeyboardAvoidingView>
+  );
+}
+
+function SumLine({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+  return (
+    <Row style={{ justifyContent: 'space-between' }}>
+      <Text variant={strong ? 'bodyStrong' : 'body'} tone={strong ? 'ink' : 'soft'}>
+        {label}
+      </Text>
+      <Text variant={strong ? 'amount' : 'bodyStrong'} style={{ fontVariant: ['tabular-nums'] }}>
+        {value}
+      </Text>
+    </Row>
   );
 }
 
 const styles = StyleSheet.create({
   scroll: { paddingHorizontal: space.lg, gap: space.lg, maxWidth: 640, width: '100%', alignSelf: 'center' },
   hero: { padding: space.xl, gap: 2 },
-  methods: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  methodWrap: { flexBasis: '30%', flexGrow: 1 },
-  method: {
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: space.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    boxShadow: shadows.soft,
-  },
   quick: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
-  change: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  change: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.md },
+  walkIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.sunken,
+  },
 });

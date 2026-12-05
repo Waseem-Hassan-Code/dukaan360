@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { colors, space } from '@/theme';
-import { ClayButton, Field, Row, Segmented, Sheet, Text } from '@/components/ui';
+import { Chip, ClayButton, Field, Row, Segmented, Sheet, Text } from '@/components/ui';
 import { formatMoney, moneyToInput, parseMoney, parseQty, type MoneyFormat } from '@/lib/money';
-import type { ComputedLine, Discount } from '@/lib/cart';
+import { priceFor, type CartProduct, type ComputedLine, type Discount, type SaleKind } from '@/lib/cart';
+import { asPack, baseOf, packLabel } from '@/lib/packs';
 
 type DiscountType = 'percent' | 'amount';
 
@@ -34,8 +35,16 @@ export function LineEditor({
   onClose,
   onSave,
   onRemove,
+  product,
+  kind = 'retail',
+  onSwitchUnit,
 }: {
   line: ComputedLine | null;
+  /** The line's product snapshot, for its pack options. */
+  product?: CartProduct | null;
+  kind?: SaleKind;
+  /** Sell this line by the pack (or back in the base unit with null). */
+  onSwitchUnit?: (packId: number | null) => void;
   /** The line's discount as entered (percent or amount). */
   discount: Discount | null;
   money: MoneyFormat;
@@ -86,6 +95,31 @@ export function LineEditor({
         </Row>
       }
     >
+      {product && onSwitchUnit && (baseOf(product).packs?.length ?? 0) > 0 ? (
+        <View style={{ gap: space.sm }}>
+          <Text variant="label" tone="soft">
+            Sell by
+          </Text>
+          <Row style={{ flexWrap: 'wrap' }}>
+            {[null, ...(baseOf(product).packs ?? [])].map((k) => {
+              const base = baseOf(product);
+              const snap = asPack(base, k);
+              const selected = (product.packId ?? null) === (k?.id ?? null);
+              return (
+                <Chip
+                  key={k?.id ?? 'base'}
+                  label={`${k ? packLabel(k, base.unit) : base.unit} · ${formatMoney(priceFor(snap, kind, 1).price, money)}`}
+                  icon={k ? 'package-variant-closed' : 'cube-outline'}
+                  selected={selected}
+                  onPress={() => {
+                    if (!selected) onSwitchUnit(k?.id ?? null);
+                  }}
+                />
+              );
+            })}
+          </Row>
+        </View>
+      ) : null}
       <Field label={`Quantity (${line?.unit ?? 'pc'})`} value={qty} onChangeText={setQty} keyboardType="decimal-pad" selectTextOnFocus />
       <Field
         label="Custom unit price"

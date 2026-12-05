@@ -17,3 +17,23 @@ export function takeScan(target: string): string | null {
   }
   return null;
 }
+
+/**
+ * Continuous scanning for a screen that stays open behind the scanner
+ * (stock count, labels): every code goes to the screen's collector, which
+ * says what it matched so the scanner can show it.
+ */
+export type CollectResult = { title: string; detail?: string } | null;
+type Collector = (code: string) => Promise<CollectResult>;
+const collectors = new Map<string, Collector>();
+
+export function registerCollector(target: string, fn: Collector): () => void {
+  collectors.set(target, fn);
+  return () => {
+    if (collectors.get(target) === fn) collectors.delete(target);
+  };
+}
+
+export function getCollector(target: string): Collector | undefined {
+  return collectors.get(target);
+}
