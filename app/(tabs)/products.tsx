@@ -39,7 +39,7 @@ function StockBadge({ p }: { p: Product }) {
   return <Badge label={qty} tone="success" />;
 }
 
-function ProductRow({ p, money, index }: { p: Product; money: MoneyFormat; index: number }) {
+function ProductRow({ p, money, index, barcodes }: { p: Product; money: MoneyFormat; index: number; barcodes: boolean }) {
   const accent = p.categoryColor ?? colors.muted;
   return (
     <Animated.View entering={enterItem(index)}>
@@ -57,7 +57,9 @@ function ProductRow({ p, money, index }: { p: Product; money: MoneyFormat; index
               {p.name}
             </Text>
             <Text variant="caption" tone="muted" numberOfLines={1}>
-              {[p.categoryName, p.barcode ?? p.sku].filter(Boolean).join(' · ') || t('No barcode')}
+              {(barcodes
+                ? [p.categoryName, p.barcode ?? p.sku].filter(Boolean).join(' · ') || t('No barcode')
+                : [p.categoryName, p.sku].filter(Boolean).join(' · ')) || t('No category')}
             </Text>
             <StockBadge p={p} />
           </View>
@@ -87,8 +89,21 @@ export default function Products() {
   const [categoryId, setCategoryId] = useState<number | null>(null);
 
   useEffect(() => {
-    if (params.stock) setStock(params.stock);
+    if (params.stock) {
+      setStock(params.stock);
+      setCategoryId(null);
+    }
   }, [params.stock]);
+
+  // The chips work like tabs: one filter at a time (All, Low, Out, or one category).
+  const pickStock = (s: StockFilter) => {
+    setStock(s);
+    setCategoryId(null);
+  };
+  const pickCategory = (id: number) => {
+    setStock('all');
+    setCategoryId(categoryId === id ? null : id);
+  };
 
   const { data: products } = useQuery(
     (db) => listProducts(db, { search, stock, categoryId, limit: 1000 }),
@@ -114,11 +129,13 @@ export default function Products() {
                 onPress={() => router.push('/purchase/new')}
               />
               <IconButton icon="shape-outline" accessibilityLabel={t('Categories')} onPress={() => router.push('/categories')} />
-              <IconButton
-                icon="barcode-scan"
-                accessibilityLabel={t('Find product by barcode')}
-                onPress={() => router.push({ pathname: '/scanner', params: { mode: 'find' } })}
-              />
+              {settings.useBarcodes ? (
+                <IconButton
+                  icon="barcode-scan"
+                  accessibilityLabel={t('Find product by barcode')}
+                  onPress={() => router.push({ pathname: '/scanner', params: { mode: 'find' } })}
+                />
+              ) : null}
             </Row>
           }
         />
@@ -135,12 +152,12 @@ export default function Products() {
             full
           />
         </Row>
-        <Field value={search} onChangeText={setSearch} placeholder={t('Search name, SKU or barcode')} icon="magnify" autoCorrect={false} />
+        <Field value={search} onChangeText={setSearch} placeholder={settings.useBarcodes ? t('Search name, SKU or barcode') : t('Search name or item code')} icon="magnify" autoCorrect={false} />
       </View>
       <ChipRow>
-        <Chip label={t('All')} selected={stock === 'all'} onPress={() => setStock('all')} />
-        <Chip label={t('Low stock')} icon="alert-outline" selected={stock === 'low'} onPress={() => setStock('low')} color={colors.warning} />
-        <Chip label={t('Out of stock')} icon="close-circle-outline" selected={stock === 'out'} onPress={() => setStock('out')} color={colors.danger} />
+        <Chip label={t('All')} selected={stock === 'all' && categoryId == null} onPress={() => pickStock('all')} />
+        <Chip label={t('Low stock')} icon="alert-outline" selected={stock === 'low'} onPress={() => pickStock('low')} color={colors.warning} />
+        <Chip label={t('Out of stock')} icon="close-circle-outline" selected={stock === 'out'} onPress={() => pickStock('out')} color={colors.danger} />
         {categories?.map((c) => (
           <Chip
             key={c.id}
@@ -148,7 +165,7 @@ export default function Products() {
             dot={c.color}
             color={c.color}
             selected={categoryId === c.id}
-            onPress={() => setCategoryId(categoryId === c.id ? null : c.id)}
+            onPress={() => pickCategory(c.id)}
           />
         ))}
       </ChipRow>
@@ -165,7 +182,7 @@ export default function Products() {
         contentContainerStyle={{ gap: space.sm, paddingBottom: TAB_BAR_SPACE + insets.bottom + 80 }}
         renderItem={({ item, index }) => (
           <View style={{ paddingHorizontal: space.lg }}>
-            <ProductRow p={item} money={money} index={index} />
+            <ProductRow p={item} money={money} index={index} barcodes={settings.useBarcodes} />
           </View>
         )}
         keyboardShouldPersistTaps="handled"
@@ -175,7 +192,7 @@ export default function Products() {
             <EmptyState
               icon="package-variant"
               title={search || stock !== 'all' || categoryId ? t('Nothing here') : t('No products yet')}
-              message={search || stock !== 'all' || categoryId ? t('Try a different search or filter.') : t('Add your first product, or scan its barcode.')}
+              message={search || stock !== 'all' || categoryId ? t('Try a different search or filter.') : (settings.useBarcodes ? t('Add your first product, or scan its barcode.') : t('Add your first product.'))}
               action={search || stock !== 'all' || categoryId ? undefined : t('Add product')}
               onAction={() => router.push({ pathname: '/product/[id]', params: { id: 'new' } })}
             />

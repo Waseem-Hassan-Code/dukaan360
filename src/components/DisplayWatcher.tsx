@@ -54,7 +54,13 @@ export function DisplayWatcher() {
           tone: 'info',
           icon: 'theme-light-dark',
         });
-        if (ok) await restartApp('system theme changed');
+        if (ok && !(await restartApp('system theme changed'))) {
+          await dialog.notify({
+            title: t('Close and reopen the app'),
+            message: t('Your choice is saved. Swipe Dukaan360 away from recent apps and open it again to see it.'),
+            icon: 'restart',
+          });
+        }
       })();
     });
     return () => sub.remove();

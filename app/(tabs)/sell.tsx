@@ -81,10 +81,10 @@ export default function Sell() {
   // Keep the hardware-scanner input focused while this tab is visible.
   useFocusEffect(
     useCallback(() => {
-      if (!settings.hardwareScanner) return;
+      if (!settings.hardwareScanner || !settings.useBarcodes) return;
       const timer = setTimeout(() => scannerInput.current?.focus(), 300);
       return () => clearTimeout(timer);
-    }, [settings.hardwareScanner]),
+    }, [settings.hardwareScanner, settings.useBarcodes]),
   );
 
   const inCart = useMemo(() => {
@@ -198,12 +198,13 @@ export default function Sell() {
         <Field
           value={search}
           onChangeText={setSearch}
-          placeholder={t('Search name, SKU or barcode')}
+          placeholder={settings.useBarcodes ? t('Search name, SKU or barcode') : t('Search name or item code')}
           icon="magnify"
           returnKeyType="search"
           autoCorrect={false}
           onSubmitEditing={(e) => submitCode(e.nativeEvent.text)}
           right={
+            settings.useBarcodes ? (
             <PressableScale
               onPress={() => router.push({ pathname: '/scanner', params: { mode: 'sell' } })}
               accessibilityLabel={t('Scan barcode with camera')}
@@ -214,9 +215,10 @@ export default function Sell() {
                 <Icon name="barcode-scan" size={20} color={colors.white} />
               </View>
             </PressableScale>
+            ) : undefined
           }
         />
-        {settings.hardwareScanner ? (
+        {settings.hardwareScanner && settings.useBarcodes ? (
           <PressableScale onPress={() => scannerInput.current?.focus()} accessibilityLabel={t('Focus the hardware scanner input')}>
             <Row style={styles.wedge}>
               <Icon name="barcode" size={18} color={colors.teal} />
@@ -291,7 +293,7 @@ export default function Sell() {
           <EmptyState
             icon={search ? 'magnify-close' : 'package-variant'}
             title={search ? t('No matches') : t('No products yet')}
-            message={search ? t('Try another name or scan the barcode.') : t('Add products to start selling.')}
+            message={search ? (settings.useBarcodes ? t('Try another name or scan the barcode.') : t('Try another name or item code.')) : t('Add products to start selling.')}
             action={search ? undefined : t('Add product')}
             onAction={() => router.push({ pathname: '/product/[id]', params: { id: 'new' } })}
           />

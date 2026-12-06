@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { DARK_PALETTE, LIGHT_PALETTE, SCHEME, colors, enterItem, radius, shadows, space, type Palette } from '@/theme';
-import { Clay, Divider, Header, Icon, PressableScale, ScrollScreen, SectionTitle, Text, useDialog } from '@/components/ui';
+import { Clay, Divider, Header, Icon, PressableScale, ScrollScreen, SectionTitle, Text, useDialog, useToast } from '@/components/ui';
 import { readPrefs, writePrefs, type PrintLanguage, type ThemeMode } from '@/state/prefs';
 import { LANGUAGES, applyDirection, getLanguage, setPrintPreference, t, type Language } from '@/i18n';
 import { restartApp } from '@/lib/restart';
@@ -54,6 +54,7 @@ function Check({ on }: { on: boolean }) {
  */
 export default function DisplayScreen() {
   const dialog = useDialog();
+  const toast = useToast();
   const start = readPrefs();
   const [theme, setTheme] = useState<ThemeMode>(start.theme);
   const [language, setLanguage] = useState<Language>(getLanguage());
@@ -77,6 +78,7 @@ export default function DisplayScreen() {
     writePrefs(patch);
     // Flip the layout direction for the next start of the app.
     if (patch.language) applyDirection(patch.language === 'ur');
+    toast.show(t('Restarting…'), 'info', 'restart');
     const restarted = await restartApp(patch.language ? 'language changed' : 'theme changed');
     if (!restarted) {
       await dialog.notify({

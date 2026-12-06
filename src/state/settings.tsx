@@ -79,6 +79,8 @@ export type Settings = {
   /** Size of the last Drive backup, in bytes. */
   lastCloudBackupBytes: number | null;
 
+  /** The shop labels its items with barcodes. Off: no scan buttons or barcode fields; items are picked by name or item code. */
+  useBarcodes: boolean;
   beep: boolean;
   haptics: boolean;
   /** Bluetooth/USB scanners type like a keyboard: keep a focused input without the on-screen keyboard. */
@@ -88,6 +90,11 @@ export type Settings = {
 };
 
 const KEY = 'dukaan360.settings.v1';
+
+/** Wholesalers and distributors usually sell by name or item code, not by scanning. */
+export function usesNoBarcodesByDefault(type: BusinessType | null | undefined): boolean {
+  return type === 'wholesale' || type === 'distributor';
+}
 
 function deviceDefaults(): { currency: string; locale: string } {
   try {
@@ -144,6 +151,7 @@ export function defaultSettings(): Settings {
     backupAsked: false,
     lastCloudBackupAt: null,
     lastCloudBackupBytes: null,
+    useBarcodes: true,
     beep: true,
     haptics: true,
     hardwareScanner: false,
@@ -156,7 +164,10 @@ function load(): Settings {
   try {
     const raw = Storage.getItemSync(KEY);
     if (!raw) return base;
-    return { ...base, ...(JSON.parse(raw) as Partial<Settings>) };
+    const saved = JSON.parse(raw) as Partial<Settings>;
+    // Shops set up before the barcode switch: wholesalers and distributors rarely label their items.
+    if (saved.useBarcodes === undefined) saved.useBarcodes = !usesNoBarcodesByDefault(saved.businessType);
+    return { ...base, ...saved };
   } catch {
     return base;
   }

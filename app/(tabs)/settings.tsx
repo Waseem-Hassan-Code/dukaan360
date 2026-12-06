@@ -325,19 +325,32 @@ function SettingsScreenInner() {
         </Clay>
       </Animated.View>
 
-      <SectionTitle title={t('Scanning and feedback')} />
+      <SectionTitle title={t('Barcodes and feedback')} />
       <Animated.View entering={enterItem(3)}>
         <Clay rounded="xl">
-          {switchRow(t('Scan beep'), t('Play a beep when a barcode is read'), settings.beep, (v) => update({ beep: v }))}
-          <Divider />
-          {switchRow(t('Vibration'), t('Haptic feedback on taps and scans'), settings.haptics, (v) => update({ haptics: v }))}
-          <Divider />
           {switchRow(
-            t('Bluetooth / USB scanner'),
-            t('Keep the Sell screen ready for a keyboard-style scanner'),
-            settings.hardwareScanner,
-            (v) => update({ hardwareScanner: v }),
+            t('Use barcodes'),
+            settings.useBarcodes
+              ? t('Scan items with the camera or a scanner')
+              : t('Off: pick items by name or item code. Scan buttons and barcode fields are hidden.'),
+            settings.useBarcodes,
+            (v) => update({ useBarcodes: v, ...(v ? {} : { hardwareScanner: false }) }),
           )}
+          <Divider />
+          {settings.useBarcodes ? (
+            <>
+              {switchRow(t('Scan beep'), t('Play a beep when a barcode is read'), settings.beep, (v) => update({ beep: v }))}
+              <Divider />
+              {switchRow(
+                t('Bluetooth / USB scanner'),
+                t('Keep the Sell screen ready for a keyboard-style scanner'),
+                settings.hardwareScanner,
+                (v) => update({ hardwareScanner: v }),
+              )}
+              <Divider />
+            </>
+          ) : null}
+          {switchRow(t('Vibration'), t('Haptic feedback on taps and scans'), settings.haptics, (v) => update({ haptics: v }))}
           <Divider />
           {switchRow(t('Stock warnings'), t('Warn when selling more than in stock'), settings.warnOutOfStock, (v) => update({ warnOutOfStock: v }))}
         </Clay>

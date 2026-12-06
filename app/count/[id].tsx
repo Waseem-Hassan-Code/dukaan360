@@ -48,7 +48,7 @@ function CountScreenInner() {
   const confirm = useConfirm();
   const toast = useToast();
   const insets = useSafeAreaInsets();
-  const { money, locale } = useSettings();
+  const { money, locale, settings } = useSettings();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [editing, setEditing] = useState<StockCountLine | null>(null);
@@ -202,18 +202,20 @@ function CountScreenInner() {
             <Field
               value={search}
               onChangeText={setSearch}
-              placeholder={t('Scan, or search a product to count')}
+              placeholder={settings.useBarcodes ? t('Scan, or search a product to count') : t('Search a product to count')}
               icon="magnify"
               autoCorrect={false}
               returnKeyType="search"
               onSubmitEditing={(e) => submitSearch(e.nativeEvent.text)}
               right={
-                <IconButton
-                  icon="barcode-scan"
-                  size={36}
-                  accessibilityLabel={t('Scan with camera')}
-                  onPress={() => router.push({ pathname: '/scanner', params: { mode: 'collect', target: 'count' } })}
-                />
+                settings.useBarcodes ? (
+                  <IconButton
+                    icon="barcode-scan"
+                    size={36}
+                    accessibilityLabel={t('Scan with camera')}
+                    onPress={() => router.push({ pathname: '/scanner', params: { mode: 'collect', target: 'count' } })}
+                  />
+                ) : undefined
               }
             />
             {results && results.length > 0 ? (
@@ -300,11 +302,13 @@ function CountScreenInner() {
         ListEmptyComponent={
           count ? (
             <EmptyState
-              icon="barcode-scan"
-              title={filter === 'all' ? t('Start scanning') : t('Nothing here')}
+              icon={settings.useBarcodes ? 'barcode-scan' : 'magnify'}
+              title={filter === 'all' ? (settings.useBarcodes ? t('Start scanning') : t('Start counting')) : t('Nothing here')}
               message={
                 filter === 'all'
-                  ? t('Each scan adds one. A carton’s barcode adds the whole carton. Tap a product to type the quantity.')
+                  ? settings.useBarcodes
+                    ? t('Each scan adds one. A carton’s barcode adds the whole carton. Tap a product to type the quantity.')
+                    : t('Search a product above, then type how many you counted.')
                   : undefined
               }
             />

@@ -224,12 +224,14 @@ function LabelsInner() {
             returnKeyType="search"
             onSubmitEditing={(e) => submitSearch(e.nativeEvent.text)}
             right={
-              <IconButton
-                icon="barcode-scan"
-                size={36}
-                accessibilityLabel={t('Scan with camera')}
-                onPress={() => router.push({ pathname: '/scanner', params: { mode: 'collect', target: 'labels' } })}
-              />
+              settings.useBarcodes ? (
+                <IconButton
+                  icon="barcode-scan"
+                  size={36}
+                  accessibilityLabel={t('Scan with camera')}
+                  onPress={() => router.push({ pathname: '/scanner', params: { mode: 'collect', target: 'labels' } })}
+                />
+              ) : undefined
             }
           />
           {results && results.length > 0 ? (

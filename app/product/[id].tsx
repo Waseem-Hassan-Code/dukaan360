@@ -285,6 +285,8 @@ function ProductEditorInner() {
   };
 
   const kind = form.barcode ? barcodeKind(form.barcode) : null;
+  // Shops without barcodes don't see the field, unless this product already has one (so it can be seen or removed).
+  const showBarcode = settings.useBarcodes || !!form.barcode;
   const defaultTax = settings.taxEnabled ? `${t(settings.taxLabel)} ${formatPercent(settings.taxRate)}` : t('No tax');
 
   return (
@@ -371,6 +373,7 @@ function ProductEditorInner() {
           <Clay rounded="xl" style={styles.card}>
             <Text variant="subheading">{t('Details')}</Text>
             <Field label={t('Name')} value={form.name} onChangeText={(text) => set('name', text)} placeholder={t('e.g. Mineral Water 1.5 L')} error={errors.name} autoFocus={isNew && !params.barcode} />
+            {showBarcode ? (
             <Field
               label={t('Barcode')}
               value={form.barcode}
@@ -397,12 +400,19 @@ function ProductEditorInner() {
                 </Row>
               }
             />
-            {kind === 'ean13' ? (
+            ) : null}
+            {showBarcode && kind === 'ean13' ? (
               <Animated.View entering={enterUp()} style={styles.barcode}>
                 <BarcodeView code={form.barcode} />
               </Animated.View>
             ) : null}
-            <Field label={t('SKU / item code (optional)')} value={form.sku} onChangeText={(text) => set('sku', text)} autoCapitalize="characters" />
+            <Field
+              label={settings.useBarcodes ? t('SKU / item code (optional)') : t('Item code (optional)')}
+              value={form.sku}
+              onChangeText={(text) => set('sku', text)}
+              autoCapitalize="characters"
+              hint={settings.useBarcodes ? undefined : t('A short code to find this item quickly when selling, e.g. RICE-25')}
+            />
             <View style={{ gap: space.sm }}>
               <Text variant="label" tone="soft">
                 {t('Category')}
@@ -488,6 +498,7 @@ function ProductEditorInner() {
               wholesale={form.wholesale}
               money={money}
               onGenerate={generatePack}
+              barcodes={settings.useBarcodes}
             />
           </Clay>
         </Animated.View>

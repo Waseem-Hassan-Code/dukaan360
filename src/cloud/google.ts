@@ -1,3 +1,4 @@
+import { NativeModules, TurboModuleRegistry } from 'react-native';
 import { DRIVE_SCOPE } from './drive';
 import { googleWebClientId } from './config';
 
@@ -29,8 +30,23 @@ let native: Native | null | undefined;
 let configured = false;
 let lastToken: string | null = null;
 
+/** The native half of the package, without loading the JS half (which throws when it's missing). */
+function nativeInstalled(): boolean {
+  try {
+    return !!(TurboModuleRegistry.get?.('RNGoogleSignin') ?? (NativeModules as Record<string, unknown>).RNGoogleSignin);
+  } catch {
+    return false;
+  }
+}
+
 function load(): Native | null {
   if (native !== undefined) return native;
+  // Expo Go has no Google sign-in native code. Requiring the package there reports a red-screen
+  // error even inside try/catch (React Native reports errors thrown while a module loads), so check first.
+  if (!nativeInstalled()) {
+    native = null;
+    return null;
+  }
   try {
     // Loaded lazily: requiring it in Expo Go throws because the native code is missing.
     // eslint-disable-next-line @typescript-eslint/no-require-imports

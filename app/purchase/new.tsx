@@ -269,13 +269,15 @@ function NewPurchaseInner() {
               if (v) byCode(v);
             }}
             right={
-              <IconButton
-                icon="barcode-scan"
-                size={36}
-                tint={colors.teal}
-                accessibilityLabel={t('Scan barcode')}
-                onPress={() => router.push({ pathname: '/scanner', params: { mode: 'pick', target: 'purchase' } })}
-              />
+              settings.useBarcodes ? (
+                <IconButton
+                  icon="barcode-scan"
+                  size={36}
+                  tint={colors.teal}
+                  accessibilityLabel={t('Scan barcode')}
+                  onPress={() => router.push({ pathname: '/scanner', params: { mode: 'pick', target: 'purchase' } })}
+                />
+              ) : undefined
             }
           />
           {results && results.length > 0 ? (

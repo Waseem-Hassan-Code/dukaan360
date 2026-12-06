@@ -126,7 +126,12 @@ function CountsInner() {
         footer={<ClayButton label={t('Start counting')} icon="clipboard-check-outline" onPress={start} full />}
       >
         <Row style={{ flexWrap: 'wrap' }}>
-          <Chip label={t('Anything (scan as you go)')} icon="barcode-scan" selected={categoryId == null} onPress={() => setCategoryId(null)} />
+          <Chip
+            label={settings.useBarcodes ? t('Anything (scan as you go)') : t('Any product')}
+            icon={settings.useBarcodes ? 'barcode-scan' : 'package-variant'}
+            selected={categoryId == null}
+            onPress={() => setCategoryId(null)}
+          />
           {data?.categories.map((c) => (
             <Chip key={c.id} label={c.name} dot={c.color} color={c.color} selected={categoryId === c.id} onPress={() => setCategoryId(c.id)} />
           ))}

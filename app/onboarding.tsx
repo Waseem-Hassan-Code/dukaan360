@@ -18,7 +18,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, coloredShadow, DURATION, EASING, enterUp, popIn, radius, shadows, space, SPRING } from '@/theme';
 import { Backdrop, Chip, Clay, ClayButton, ClaySwitch, Field, Icon, ListRow, PressableScale, Row, Segmented, Text, useDialog, type IconName } from '@/components/ui';
-import { useSettings } from '@/state/settings';
+import { useSettings, usesNoBarcodesByDefault } from '@/state/settings';
 import { BusinessTypePicker } from '@/components/BusinessTypePicker';
 import type { BusinessType } from '@/lib/business';
 import { useDb } from '@/db/hooks';
@@ -155,6 +155,9 @@ export default function Onboarding() {
   const [demo, setDemo] = useState(true);
   const [bizType, setBizType] = useState<BusinessType | null>(settings.businessType);
   const [brands, setBrands] = useState(settings.brands);
+  // Follows the business type until the owner flips it themselves.
+  const [barcodes, setBarcodes] = useState<boolean | null>(null);
+  const useBarcodes = barcodes ?? !usesNoBarcodesByDefault(bizType);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cur = currencyInfo(settings.currency);
@@ -173,7 +176,7 @@ export default function Onboarding() {
     }
     if (step === 2) {
       if (!bizType) return setError(t('Choose what kind of business you run'));
-      update({ businessType: bizType, brands: brands.trim() });
+      update({ businessType: bizType, brands: brands.trim(), useBarcodes });
     }
     setStep((s) => s + 1);
   };
@@ -285,6 +288,23 @@ export default function Onboarding() {
               }}
               onBrandsChange={setBrands}
             />
+            {bizType ? (
+              <Animated.View entering={enterUp()}>
+                <Clay style={{ gap: 4 }}>
+                  <Row>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text variant="bodyStrong">{t('My items have barcodes')}</Text>
+                      <Text variant="caption" tone="muted">
+                        {useBarcodes
+                          ? t('Scan items with the camera or a scanner')
+                          : t('Off: pick items by name or item code. You can turn it on later in Settings.')}
+                      </Text>
+                    </View>
+                    <ClaySwitch value={useBarcodes} onChange={setBarcodes} accessibilityLabel={t('My items have barcodes')} />
+                  </Row>
+                </Clay>
+              </Animated.View>
+            ) : null}
             {error ? (
               <Text variant="label" tone="danger">
                 {error}

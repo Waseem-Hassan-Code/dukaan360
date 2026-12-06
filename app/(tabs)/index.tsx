@@ -81,13 +81,22 @@ export default function Dashboard() {
       soft: colors.primarySoft,
       onPress: () => router.navigate('/sell'),
     },
-    {
-      icon: 'barcode-scan',
-      label: t('Scan & sell'),
-      color: colors.sky,
-      soft: colors.skySoft,
-      onPress: () => router.push({ pathname: '/scanner', params: { mode: 'sell' } }),
-    },
+    settings.useBarcodes
+      ? {
+          icon: 'barcode-scan',
+          label: t('Scan & sell'),
+          color: colors.sky,
+          soft: colors.skySoft,
+          onPress: () => router.push({ pathname: '/scanner', params: { mode: 'sell' } }),
+        }
+      : {
+          icon: 'package-variant-closed-plus',
+          label: t('Add product'),
+          perm: 'productsEdit',
+          color: colors.sky,
+          soft: colors.skySoft,
+          onPress: () => router.push({ pathname: '/product/[id]', params: { id: 'new' } }),
+        },
     {
       icon: 'truck-delivery-outline',
       label: t('New purchase'),
@@ -153,11 +162,13 @@ export default function Dashboard() {
             {settings.businessName || t('Dukaan360')}
           </Text>
         </View>
-        <IconButton
-          icon="barcode-scan"
-          accessibilityLabel={t('Look up a product by barcode')}
-          onPress={() => router.push({ pathname: '/scanner', params: { mode: 'find' } })}
-        />
+        {settings.useBarcodes ? (
+          <IconButton
+            icon="barcode-scan"
+            accessibilityLabel={t('Look up a product by barcode')}
+            onPress={() => router.push({ pathname: '/scanner', params: { mode: 'find' } })}
+          />
+        ) : null}
         {staff.enabled ? (
           <IconButton icon="account-lock-outline" accessibilityLabel={staff.current ? t('Lock the app, signed in as {name}', { name: staff.current.name }) : t('Lock the app')} onPress={staff.lock} />
         ) : null}

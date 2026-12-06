@@ -16,7 +16,9 @@
       "package": "com.waseem.dukaan360",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#F3EEE8"
+        "backgroundImage": "./assets/images/adaptive-icon-background.png",
+        "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
+        "backgroundColor": "#E5663A"
       },
       "permissions": [
         "android.permission.CAMERA"

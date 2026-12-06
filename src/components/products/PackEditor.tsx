@@ -62,6 +62,7 @@ export function PackEditor({
   wholesale,
   money,
   onGenerate,
+  barcodes = true,
 }: {
   drafts: PackDraft[];
   onChange: (next: PackDraft[]) => void;
@@ -71,6 +72,8 @@ export function PackEditor({
   wholesale: string;
   money: MoneyFormat;
   onGenerate: (key: string) => void;
+  /** The shop uses barcodes; off hides the pack barcode field unless a pack already has one. */
+  barcodes?: boolean;
 }) {
   const patch = (key: string, p: Partial<PackDraft>) => onChange(drafts.map((d) => (d.key === key ? { ...d, ...p } : d)));
   const baseRetail = parseMoney(retail);
@@ -105,6 +108,7 @@ export function PackEditor({
               <Field containerStyle={{ flex: 1.2 }} label={t('Name')} value={d.name} onChangeText={(text) => patch(d.key, { name: text })} placeholder={t('Carton')} />
               <Field containerStyle={{ flex: 1 }} label={t('{unit} in it', { unit })} value={d.factor} onChangeText={(text) => patch(d.key, { factor: text })} keyboardType="decimal-pad" placeholder="24" />
             </Row>
+            {barcodes || d.barcode ? (
             <Field
               label={t('Pack barcode (optional)')}
               value={d.barcode}
@@ -123,6 +127,7 @@ export function PackEditor({
                 </Row>
               }
             />
+            ) : null}
             <Row style={{ alignItems: 'flex-start' }}>
               <Field
                 containerStyle={{ flex: 1 }}
