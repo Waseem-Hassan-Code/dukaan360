@@ -12,7 +12,16 @@ export const firebaseConfig = {
   appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID ?? '',
 };
 
-/** False until the .env file has a Firebase project; the app then works fully offline without an account. */
+/** False until the .env file has a Firebase project. Firebase is optional: Drive backups work without it. */
 export function cloudConfigured(): boolean {
   return !!(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId);
+}
+
+/**
+ * The OAuth "Web client" ID from Google Cloud (Firebase > Authentication >
+ * Google > Web SDK configuration shows it too). Google sign-in needs it to
+ * hand the app an ID token. Not a secret.
+ */
+export function googleWebClientId(): string {
+  return process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '';
 }

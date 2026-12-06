@@ -11,7 +11,7 @@ export async function shareTextFile(name: string, content: string, mimeType: str
   const file = new File(Paths.cache, name);
   if (file.exists) file.delete();
   file.create();
-  file.write(content);
+  await file.write(content);
   if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this device');
   await Sharing.shareAsync(file.uri, { mimeType, UTI: uti, dialogTitle: name });
 }
@@ -32,10 +32,10 @@ export function stampedName(prefix: string, ext: string, d: Date = new Date()): 
 }
 
 /** Keeps a private copy in the app's own storage (e.g. the data as it was before a restore). Returns its location. */
-export function saveLocalCopy(name: string, content: string): string {
+export async function saveLocalCopy(name: string, content: string): Promise<string> {
   const file = new File(Paths.document, name);
   if (file.exists) file.delete();
   file.create();
-  file.write(content);
+  await file.write(content);
   return file.uri;
 }

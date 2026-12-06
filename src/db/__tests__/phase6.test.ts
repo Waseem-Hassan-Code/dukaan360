@@ -25,7 +25,6 @@ import {
 import { toCartProduct, type ProductInput } from '../types';
 import { addToCart, computeCart, emptyCart } from '../../lib/cart';
 import { toMoney } from '../../lib/money';
-import { deleteAllCloudBackups, downloadCloudBackup, listCloudBackups, memoryStore, uploadCloudBackup } from '../../cloud/backupService';
 
 const pricing = { decimals: 0, taxEnabled: false, taxMode: 'exclusive' as const, defaultTaxRate: 0 };
 const product = (over: Partial<ProductInput> = {}): ProductInput => ({
@@ -174,43 +173,4 @@ test('backups leave out who is signed in; restore keeps each row’s staff', asy
   await restoreBackup(dev!, readBackup(JSON.stringify(ob)));
   const os = await dev!.getFirstAsync<{ staff_id: number | null }>('SELECT staff_id FROM sales', []);
   assert.equal(os?.staff_id, null);
-});
-
-test('cloud backups: chunked upload, newest first, keep 5, verified download, delete all', async (t) => {
-  const db = await fresh();
-  if (!db) return t.skip('node:sqlite not available');
-  await createProduct(db, product({ name: 'چائے کی پتی' }), 10);
-  const store = memoryStore();
-  const backup = await createBackup(db, { settings: { businessName: 'Ali Store' } });
-  const progress: number[] = [];
-  const first = await uploadCloudBackup(store, 'u1', backup, {
-    chunkBytes: 300,
-    now: new Date('2026-12-01T10:00:00Z'),
-    deviceName: 'Pixel',
-    onProgress: (d) => progress.push(d),
-  });
-  assert.ok(first.chunks > 3);
-  assert.equal(progress.length, first.chunks);
-  assert.equal(first.businessName, 'Ali Store');
-  assert.equal(first.counts.products, 1);
-
-  const text = await downloadCloudBackup(store, 'u1', first);
-  assert.equal(readBackup(text).counts.products, 1);
-
-  for (let i = 2; i <= 7; i++) await uploadCloudBackup(store, 'u1', backup, { chunkBytes: 300, now: new Date(`2026-12-0${i}T10:00:00Z`) });
-  const list = await listCloudBackups(store, 'u1');
-  assert.equal(list.length, 5);
-  assert.equal(list[0].createdAt, '2026-12-07T10:00:00.000Z');
-  assert.equal(list[4].createdAt, '2026-12-03T10:00:00.000Z');
-  assert.equal(store.chunkCount(), list.reduce((a, m) => a + m.chunks, 0), 'old chunks are removed too');
-  assert.deepEqual(await listCloudBackups(store, 'other-user'), []);
-
-  // A damaged piece is caught before anything is restored.
-  await store.putChunk('u1', list[0].id, 1, 'tampered');
-  await assert.rejects(downloadCloudBackup(store, 'u1', list[0]), /damaged/);
-  await store.deleteBackup('u1', list[1].id, 0); // meta gone, chunks left: not listed
-  assert.equal((await listCloudBackups(store, 'u1')).length, 4);
-
-  assert.equal(await deleteAllCloudBackups(store, 'u1'), 4);
-  assert.deepEqual(await listCloudBackups(store, 'u1'), []);
 });

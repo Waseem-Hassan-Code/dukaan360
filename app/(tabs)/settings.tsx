@@ -347,11 +347,17 @@ function SettingsScreenInner() {
       <Animated.View entering={enterItem(4)}>
         <Clay rounded="xl">
           <ListRow
-            icon="cloud-lock-outline"
+            icon="google-drive"
             iconColor={colors.sky}
             iconBg={colors.skySoft}
-            title={t('Account & cloud backup')}
-            subtitle={account.user ? t('Signed in as {email}', { email: account.user.email }) : t('Optional: daily backup to the cloud')}
+            title={t('Google Drive backup')}
+            subtitle={
+              account.user
+                ? settings.lastCloudBackupAt
+                  ? t('{email} · last backup {dateTime}', { email: account.user.email, dateTime: formatDateTime(settings.lastCloudBackupAt, locale) })
+                  : t('Connected to {email}', { email: account.user.email })
+                : t('Optional: back up to your own Google Drive')
+            }
             onPress={() => router.push('/account')}
           />
           <Divider />

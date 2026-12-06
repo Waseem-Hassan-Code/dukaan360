@@ -4,8 +4,9 @@ import { createHash } from 'node:crypto';
 import { sha256Hex } from '../sha256';
 import { hashPin, lockoutSeconds, newRecoveryCode, normaliseRecoveryCode, pinProblem, randomHex, verifyPin } from '../pin';
 import { can, permissionsOf } from '../permissions';
-import { checksum, splitByBytes, utf8Length } from '../chunks';
-import { emailProblem, friendlyError, passwordProblem } from '../authErrors';
+import { friendlyError } from '../authErrors';
+import { DriveError } from '../../cloud/drive';
+import { autoBackupBlocker, formatBytes, nextBackupAt } from '../backupSchedule';
 
 test('sha256 matches the standard for ASCII, Urdu and long text', () => {
   for (const s of ['', 'abc', 'دکان 360 چائے', 'x'.repeat(1000), '😀 emoji']) {
@@ -55,28 +56,37 @@ test('permissions by role, with the cashier switches', () => {
   assert.deepEqual(permissionsOf('cashier', off), ['sell', 'orders', 'receivePayment', 'drawer', 'labels']);
 });
 
-test('chunks never exceed the byte limit and join back exactly', () => {
-  const text = `{"a":"${'x'.repeat(50)}دکان${'😀'.repeat(20)}${'é'.repeat(33)}"}`;
-  for (const max of [4, 7, 16, 100]) {
-    const parts = splitByBytes(text, max);
-    assert.equal(parts.join(''), text);
-    for (const p of parts) assert.ok(utf8Length(p) <= max, `${max}: ${utf8Length(p)}`);
-  }
-  assert.deepEqual(splitByBytes('', 10), ['']);
-  assert.equal(utf8Length('aé€😀'), 1 + 2 + 3 + 4);
-  assert.equal(checksum('abc'), checksum('abc'));
-  assert.notEqual(checksum('abc'), checksum('abd'));
-});
-
-test('friendly auth errors and input checks', () => {
-  assert.match(friendlyError({ code: 'auth/invalid-credential' }), /wrong/);
+test('friendly errors for Google, Drive and Firebase', () => {
+  const google = (code: string) => Object.assign(new Error(code), { name: 'GoogleError', code });
+  assert.match(friendlyError(google('cancelled')), /cancelled/);
+  assert.match(friendlyError(google('setup')), /SHA-1/);
+  assert.match(friendlyError(new DriveError('The user has exceeded their Drive storage quota', 403, 'storageQuotaExceeded')), /Drive is full/);
+  assert.match(friendlyError(new DriveError('Invalid Credentials', 401, null)), /Connect your Google account/);
+  assert.match(friendlyError(new DriveError('Backend Error', 503, null)), /busy/);
   assert.match(friendlyError({ code: 'firestore/permission-denied' }), /security rules/);
   assert.match(friendlyError(new Error('Firebase: Error (auth/network-request-failed).')), /internet/);
+  assert.match(friendlyError(new TypeError('Network request failed')), /internet/);
   assert.equal(friendlyError(new Error('Firebase: Error (auth/something-new).'), 'Try again'), 'Try again');
   assert.equal(friendlyError(new Error('Plain message')), 'Plain message');
-  assert.equal(passwordProblem('abc12345'), null);
-  assert.ok(passwordProblem('abcdefgh'));
-  assert.ok(passwordProblem('a1'));
-  assert.equal(emailProblem('ali@shop.pk'), null);
-  assert.ok(emailProblem('ali@shop'));
+});
+
+test('automatic backups: when they run, and when they wait', () => {
+  const now = Date.parse('2026-12-10T12:00:00Z');
+  const base = { frequency: 'daily' as const, lastBackupAt: '2026-12-09T11:00:00Z', lastFailedAt: null, wifiOnly: false, onWifi: false, online: true, now };
+  assert.equal(autoBackupBlocker(base), null);
+  assert.equal(autoBackupBlocker({ ...base, lastBackupAt: '2026-12-10T08:00:00Z' }), 'not-due');
+  assert.equal(autoBackupBlocker({ ...base, lastBackupAt: null }), null);
+  assert.equal(autoBackupBlocker({ ...base, lastBackupAt: '2027-01-01T00:00:00Z' }), null, 'a wrong clock never blocks backups forever');
+  assert.equal(autoBackupBlocker({ ...base, frequency: 'weekly' }), 'not-due');
+  assert.equal(autoBackupBlocker({ ...base, frequency: 'weekly', lastBackupAt: '2026-12-02T11:00:00Z' }), null);
+  assert.equal(autoBackupBlocker({ ...base, frequency: 'manual', lastBackupAt: null }), 'manual');
+  assert.equal(autoBackupBlocker({ ...base, wifiOnly: true }), 'wifi-only');
+  assert.equal(autoBackupBlocker({ ...base, wifiOnly: true, onWifi: null }), null, 'unknown connection type does not block');
+  assert.equal(autoBackupBlocker({ ...base, online: false }), 'offline');
+  assert.equal(autoBackupBlocker({ ...base, lastFailedAt: now - 10 * 60_000 }), 'retry-later');
+  assert.equal(autoBackupBlocker({ ...base, lastFailedAt: now - 2 * 3_600_000 }), null);
+  assert.equal(nextBackupAt('daily', '2026-12-10T08:00:00.000Z', now), '2026-12-11T08:00:00.000Z');
+  assert.equal(nextBackupAt('manual', null, now), null);
+  assert.equal(formatBytes(512), '1 KB');
+  assert.equal(formatBytes(3 * 1024 * 1024 + 200_000), '3.2 MB');
 });

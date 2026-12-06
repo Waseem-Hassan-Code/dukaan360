@@ -144,16 +144,9 @@ npx expo install expo-file-system expo-document-picker
 
 ## Phase 6 (account, cloud backup, staff and app lock)
 
-**One-time step after updating:** `npx expo install firebase`. The account needs a Firebase project (below); without
-one the app works exactly as before and the Account screen says the cloud isn't set up.
+> The email account and Firestore backups described in the first version of this phase were replaced by
+> backups to each shopkeeper's own Google Drive: see **Google Drive backup** below.
 
-- **Account (optional)**: create an account or sign in with email and password, email verification, "forgot
-  password", sign out. The app never requires an account.
-- **Cloud backup**: "Back up now" plus an automatic daily backup while signed in. Backups are split into pieces
-  that fit Firestore, checked with a checksum when downloaded, and only the newest 5 are kept. Restore any of
-  them (same safety steps as a file restore: type RESTORE, current data saved first).
-- **Delete account in the app** (Google Play rule): password, then type DELETE. Removes every cloud backup and the
-  sign-in; data on the phone stays.
 - **Staff & PINs** (Settings → Staff & PINs, off by default): the owner turns it on with a PIN and gets a recovery
   code to write down. Add managers and cashiers, each with their own PIN and colour.
   - Lock screen: tap your name, enter your PIN. 5 wrong PINs: a 30 s wait, doubling up to 15 min.
@@ -165,42 +158,104 @@ one the app works exactly as before and the Account screen says the cloud isn't 
     (discounts, price changes, returns, paying out, write-offs, locked screens). Approvals are logged.
   - Every sale, payment, purchase, return, expense, stock change and shift records who made it. Receipts say
     "Served by"; Reports has a Staff tab; the Staff screen shows an activity log.
-  - Forgot the owner PIN: the recovery code, or the account password if signed in.
+  - Forgot the owner PIN: the recovery code, or the Google account the shop backs up to.
 - Database schema v6 (staff, audit log, who-did-what on existing tables; existing data unchanged). Staff and
   their PIN hashes are part of backups; who is signed in on a phone is not.
 
-### Firebase setup (once, about 10 minutes, free Spark plan)
+## Google Drive backup (each shopkeeper's own Drive)
 
-1. Go to https://console.firebase.google.com, **Create a project** (e.g. "dukaan360"). Google Analytics is not needed.
-2. **Build → Authentication → Get started → Sign-in method → Email/Password → Enable → Save.**
-3. **Build → Firestore Database → Create database**, pick a location near your users (for Pakistan:
-   `asia-south1`, Mumbai), start in **production mode**. Open the **Rules** tab, replace everything with the
-   contents of `firebase/firestore.rules` and **Publish**.
-4. **Project settings (gear) → General → Your apps → Web (</>)**, give it a name, **Register app**. Copy the
-   `firebaseConfig` values.
-5. In the project folder copy `.env.example` to `.env` and paste the values. `.env` is in `.gitignore`.
-6. Run `npx expo install firebase`, then `npx expo start --clear`. Open Settings → Account & cloud backup.
+**One-time step after updating:**
 
-If Expo shows "Component auth has not been registered yet", create `metro.config.js` with:
-
-```js
-const { getDefaultConfig } = require('expo/metro-config');
-const config = getDefaultConfig(__dirname);
-config.resolver.sourceExts.push('cjs');
-config.resolver.unstable_enablePackageExports = false;
-module.exports = config;
+```powershell
+npx expo install @react-native-google-signin/google-signin expo-network
+npm install fflate
 ```
 
-### Google Play requirements for the account
+Then build the APK again (`scripts\build-apk.ps1`). Google sign-in is native code: it works in the APK, not in Expo Go
+(there the Backup screen explains this; everything else still runs in Expo Go).
+
+- **Settings → Google Drive backup → Continue with Google.** The shopkeeper picks their Google account and allows
+  "See, create and delete its own configuration data in your Google Drive". The app can only use its own hidden folder
+  (`appDataFolder`); it can't see any other file in their Drive. Backups use the shopkeeper's own Drive space
+  (15 GB free per Google account), so they cost you nothing.
+- Right after connecting the app asks **how often to back up**: every day, every week, or only when they tap
+  "Back up now". It can be changed on the same screen, with an **Only on Wi-Fi** switch for automatic backups.
+- **What is backed up:** the whole SQLite database (made with `VACUUM INTO` while the app keeps running), with the
+  settings and a short summary stored inside it, gzip-compressed (a shop database shrinks to about a quarter).
+  Google's MD5 checksum is compared with the phone's before a backup counts as done.
+- **The newest 3 backups are kept.** Older ones are deleted only after a new one is safely in Drive. An upload cut off
+  halfway is never offered for restore and is cleaned up later.
+- **Automatic backups** run a few seconds after the app opens or comes back to the front, when one is due (Android
+  stops background work, so there is no timer while the app is closed). A failed automatic backup waits an hour before
+  trying again and its reason is shown on the Backup screen. A phone with no products, sales or customers never backs
+  up by itself, so a new phone can't push a real backup out before it has been restored.
+- **New phone:** install the APK, connect the same Google account, tap **Restore latest backup** (or any of the 3).
+  The backup is downloaded, checked, and loaded in one database transaction: if anything fails nothing changes.
+  Backups from older app versions load into the current tables. The usual safety steps apply (type RESTORE, the
+  current data is saved on the phone first). Who is signed in (staff PIN) is not part of a backup.
+- **Disconnect** keeps the backups in Drive. **Delete all backups** removes them from Drive, removes the Firebase
+  note and the app's access to the Google account (this is also the in-app deletion Google Play asks for).
+- **Firebase is optional.** If the Firebase settings are in `.env`, the app also signs in to Firebase with the same
+  Google account and keeps one small note per shop at `users/{uid}` (email, shop name, date and size of the last
+  backup, phone, app version), so you can see in the Firebase console that shops are backing up. The data itself
+  never goes to Firebase. Paste the new `firebase/firestore.rules` into Firestore → Rules → Publish.
+- Backup files (Export & backup) still work exactly as before, with or without Google.
+
+### Google Cloud setup (once, about 15 minutes, free)
+
+Use the Google Cloud project that came with your Firebase project (same name), so there is one project for both.
+
+1. **Firebase console → Build → Authentication → Sign-in method → Add new provider → Google → Enable**, choose a
+   support email, **Save**. Open the Google provider again and expand **Web SDK configuration**: copy the
+   **Web client ID** (ends in `.apps.googleusercontent.com`) into `.env` as `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
+   (Without Firebase: Google Cloud console → APIs & Services → Credentials → Create credentials → OAuth client ID →
+   Web application, and copy its client ID.) You can turn off the old Email/Password provider.
+2. **Turn on the Drive API:** https://console.cloud.google.com → pick the project → **APIs & Services → Library**,
+   search **Google Drive API**, **Enable**.
+3. **Consent screen:** **Google Auth Platform** (APIs & Services → OAuth consent screen). Branding: app name
+   Dukaan360, support email, and the privacy policy link. Audience: **External**. **Data access → Add or remove
+   scopes**: tick `.../auth/drive.appdata` (listed as non-sensitive, so no Google security review is needed) and Save.
+   While the app is in **Testing**, add every Gmail that will try it under **Audience → Test users** (up to 100).
+   Before giving the app to shopkeepers, press **Publish app** on the Audience page.
+4. **Android client (the APK's fingerprint):** build the APK once, then in PowerShell from the project folder:
+
+   ```powershell
+   & "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -list -v -keystore android\app\debug.keystore -alias androiddebugkey -storepass android -keypass android
+   ```
+
+   Copy the **SHA1** line. Google Cloud → **Credentials → Create credentials → OAuth client ID → Android**:
+   package name `com.waseem.dukaan360`, paste the SHA-1, **Create**. (The build script regenerates the `android`
+   folder from Expo's template each time, and the template's debug key doesn't change, so this is a one-time step
+   until the Play release, which adds the Play signing key's SHA-1 as a second Android client.)
+5. Build the APK again (the `.env` value is read at build time), install it, open **Settings → Google Drive backup**.
+
+**If it doesn't work:**
+- "Google sign-in is not set up for this app yet (SHA-1 or web client ID)": the Android client's package name or
+  SHA-1 doesn't match the APK, or `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` is not the **Web** client's ID.
+- Google shows "Access blocked" or "app has not completed the verification process": add that Gmail as a test user
+  (step 3) or publish the app.
+- "The Google Drive API is not turned on": step 2.
+- If Expo shows "Component auth has not been registered yet" (Firebase), create `metro.config.js` with:
+
+  ```js
+  const { getDefaultConfig } = require('expo/metro-config');
+  const config = getDefaultConfig(__dirname);
+  config.resolver.sourceExts.push('cjs');
+  config.resolver.unstable_enablePackageExports = false;
+  module.exports = config;
+  ```
+
+### Google Play requirements
 
 - **Privacy policy**: edit `docs/privacy-policy.html` (fill in the [brackets]), host it (GitHub Pages works) and
-  put its address in Play Console → App content → Privacy policy, and in `.env` as `EXPO_PUBLIC_PRIVACY_URL`.
-- **Account deletion**: in-app deletion is built in. Play also asks for a web link: edit and host
+  put its address in Play Console → App content → Privacy policy, on the consent screen (step 3) and in `.env` as
+  `EXPO_PUBLIC_PRIVACY_URL`.
+- **Data deletion**: in-app deletion is built in (Delete all backups). Play also asks for a web link: edit and host
   `docs/delete-account.html` and give that address in App content → Data safety.
 - **Data safety form** (suggested answers, check them against your release): data is encrypted in transit; users
-  can request deletion; collected: Personal info → Email address and Name (account management), Financial info →
-  Purchase history and Other financial info, Personal info → Name and Phone number of the shop's own customers
-  (all "app functionality", only when the user backs up); not shared with third parties; no ads; no analytics.
+  can request deletion; collected: Personal info → Email address and Name (account management, only when Google
+  Drive backup is connected); the shop data itself is stored in the user's own Google Drive, not on your servers;
+  not shared with third parties; no ads; no analytics.
 
 ## Phase 7 (dark mode and Urdu)
 
@@ -243,12 +298,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-apk.ps1
 - The first build downloads Gradle and libraries and takes 10 to 20 minutes; later builds are a few minutes.
 - The script maps the folder to a temporary drive letter, because the Android native build breaks on the space in
   "Mobile Apps" and on long Windows paths. The mapping is removed at the end.
-- `.env` is read at build time: without it the APK works but Account and cloud backup say they are not set up.
+- `.env` is read at build time: without `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` the APK works but the Google Drive backup
+  screen says it is not set up.
 - The APK is signed with the standard Android debug key: fine for your phones and testers, and each new build
   installs over the old one. Uninstall any older copy that came from a different build first. Google Play needs a
   private upload key, which comes with the release phase.
 
 ## Next phases
 
-8. Development build: Bluetooth thermal printers (ESC/POS), cash drawer kick, Google sign-in.
+8. Bluetooth thermal printers (ESC/POS) and cash drawer kick.
 9. Sync across devices and Play Store release.

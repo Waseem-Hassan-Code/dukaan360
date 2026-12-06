@@ -103,7 +103,7 @@ function ExportScreenInner() {
           {staff.can('backup') ? (
             <ClayButton label={t('Restore from a backup file')} icon="backup-restore" variant="neutral" onPress={restore} loading={busy === 'restore'} full />
           ) : null}
-          <ClayButton label={t('Cloud backup with your account')} icon="cloud-sync-outline" variant="ghost" onPress={() => router.push('/account')} />
+          <ClayButton label={t('Automatic backup to Google Drive')} icon="google-drive" variant="ghost" onPress={() => router.push('/account')} />
         </Clay>
       </Animated.View>
 

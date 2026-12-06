@@ -32,6 +32,7 @@ import { listSales } from '@/db/sales';
 import { expirySummary } from '@/db/batches';
 import { currentShift, shiftReport } from '@/db/shifts';
 import { useSettings } from '@/state/settings';
+import { useAccount } from '@/state/account';
 import { formatMoney, formatQty } from '@/lib/money';
 import { formatTime, greeting, startOfDay } from '@/lib/dates';
 import { PAYMENT_LABELS } from '@/lib/receiptHtml';
@@ -44,6 +45,7 @@ type Action = { icon: IconName; label: string; color: string; soft: string; onPr
 export default function Dashboard() {
   const staff = useStaff();
   const { settings, money, locale } = useSettings();
+  const account = useAccount();
   const [typeOpen, setTypeOpen] = useState(false);
   const { width } = useWindowDimensions();
   const wide = width >= 820;
@@ -132,9 +134,9 @@ export default function Dashboard() {
       onPress: () => router.push('/expenses'),
     },
   ];
-  const backupStale =
-    (data?.recent.length ?? 0) > 0 &&
-    (!settings.lastBackupAt || Date.now() - new Date(settings.lastBackupAt).getTime() > 7 * 86_400_000);
+  // The newest copy anywhere: a backup file or Google Drive.
+  const lastAnyBackup = [settings.lastBackupAt, settings.lastCloudBackupAt].filter(Boolean).sort().pop() ?? null;
+  const backupStale = (data?.recent.length ?? 0) > 0 && (!lastAnyBackup || Date.now() - new Date(lastAnyBackup).getTime() > 7 * 86_400_000);
 
   const s = data?.summary;
 
@@ -309,13 +311,13 @@ export default function Dashboard() {
 
           {backupStale ? (
             <Animated.View entering={enterItem(1)}>
-              <PressableScale onPress={() => router.push('/export')} accessibilityLabel={t('Back up your data')}>
+              <PressableScale onPress={() => router.push(account.available ? '/account' : '/export')} accessibilityLabel={t('Back up your data')}>
                 <Clay rounded="xl" color={colors.warningSoft} style={styles.drawer}>
                   <IconBlob name="cloud-alert" color={colors.warning} soft={isDark ? colors.surface : 'rgba(255,255,255,0.6)'} size={44} />
                   <View style={{ flex: 1 }}>
                     <Text variant="bodyStrong">{t('Back up your data')}</Text>
                     <Text variant="caption" tone="muted">
-                      {settings.lastBackupAt ? t('Last backup was more than a week ago.') : t('Your data is only on this phone. Save a copy.')}
+                      {lastAnyBackup ? t('Last backup was more than a week ago.') : t('Your data is only on this phone. Save a copy.')}
                     </Text>
                   </View>
                   <Icon name="chevron-right" color={colors.faint} />

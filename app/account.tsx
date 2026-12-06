@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useFocusEffect } from 'expo-router';
 import { colors, enterItem, radius, space } from '@/theme';
@@ -10,10 +10,9 @@ import {
   ClaySwitch,
   Divider,
   EmptyState,
-  Field,
   Header,
+  Icon,
   IconBlob,
-  IconButton,
   Row,
   ScrollScreen,
   Segmented,
@@ -25,41 +24,47 @@ import {
 import { Guard } from '@/components/staff/Guard';
 import { useAccount } from '@/state/account';
 import { useSettings } from '@/state/settings';
-import { useRestore } from '@/state/restore';
+import { useRestoreSnapshot } from '@/state/restore';
 import { errorFeedback, successFeedback } from '@/state/feedback';
-import type { CloudBackupMeta } from '@/cloud/backupService';
+import type { DriveBackup } from '@/cloud/drive';
+import { KEEP_BACKUPS } from '@/cloud/drive';
+import { googleWebClientId } from '@/cloud/config';
 import { PRIVACY_URL } from '@/cloud/links';
-import { emailProblem, friendlyError, passwordProblem } from '@/lib/authErrors';
+import { friendlyError } from '@/lib/authErrors';
+import { formatBytes, nextBackupAt, type BackupFrequency } from '@/lib/backupSchedule';
 import { formatDateTime } from '@/lib/dates';
 import { t, tn } from '@/i18n';
 
 export default function AccountScreen() {
   return (
-    <Guard perm="backup" title={t('Account')}>
-      <Account />
+    <Guard perm="backup" title={t('Backup')}>
+      <Backup />
     </Guard>
   );
 }
 
-function Account() {
+function Backup() {
   const account = useAccount();
   return (
     <ScrollScreen tabBar={false}>
-      <Header title={t('Account & cloud backup')} subtitle={account.user ? account.user.email : t('Optional: the app works without an account')} back />
-      {!account.configured ? <NotConfigured /> : !account.ready ? null : account.user ? <SignedIn /> : <SignedOut />}
+      <Header title={t('Google Drive backup')} subtitle={account.user ? account.user.email : t('Keep a copy of your shop in your own Google Drive')} back />
+      {!account.available ? <NotAvailable /> : !account.ready ? null : account.user ? <Connected /> : <NotConnected />}
     </ScrollScreen>
   );
 }
 
-function NotConfigured() {
+function NotAvailable() {
+  const noClientId = !googleWebClientId();
   return (
     <Clay rounded="xl" style={{ gap: space.md, alignItems: 'center' }}>
-      <IconBlob name="cloud-off-outline" color={colors.muted} soft={colors.sunken} size={64} />
+      <IconBlob name="google-drive" color={colors.muted} soft={colors.sunken} size={64} />
       <Text variant="heading" align="center">
-        {t('Cloud account not set up yet')}
+        {t('Google Drive backup is not available here')}
       </Text>
       <Text variant="body" tone="soft" align="center">
-        {t('This build has no Firebase project. Add the project’s settings to the .env file (see README, “Firebase setup”) and restart Expo.')}
+        {noClientId
+          ? t('This build has no Google web client ID. Add EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID to the .env file (see README, “Google Drive backup setup”) and build the app again.')
+          : t('Google sign-in needs the installed app (APK). It does not work inside Expo Go.')}
       </Text>
       <Text variant="caption" tone="muted" align="center">
         {t('Until then you can still back up to a file from Export & backup.')}
@@ -68,47 +73,27 @@ function NotConfigured() {
   );
 }
 
-function SignedOut() {
+const POINTS: Array<[string, string]> = [
+  ['folder-lock-outline', 'Saved in a private folder of your own Google Drive. Only Dukaan360 can open it.'],
+  ['history', 'The last 3 backups are kept, so you can go back if something goes wrong.'],
+  ['cellphone-arrow-down', 'New phone? Connect the same Google account and restore.'],
+  ['wifi', 'Backs up by itself when the app is open, as often as you choose.'],
+];
+
+function NotConnected() {
   const account = useAccount();
   const toast = useToast();
-  const [mode, setMode] = useState<'in' | 'up'>('in');
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [show, setShow] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
-  const submit = async () => {
-    setError(null);
-    const e1 = emailProblem(email);
-    if (e1) return setError(e1);
-    if (mode === 'up') {
-      const p = passwordProblem(password);
-      if (p) return setError(t('Password: {problem}', { problem: t(p).toLowerCase() }));
-    } else if (!password) return setError(t('Enter your password'));
-    setBusy(true);
+  const connect = async () => {
     try {
-      if (mode === 'up') await account.signUp(email, password, name);
-      else await account.signIn(email, password);
+      const u = await account.connect();
       successFeedback();
-      toast.show(mode === 'up' ? t('Account created. Check your email to verify it.') : t('Signed in'));
+      toast.show(t('Connected to {email}', { email: u.email }), 'success', 'google-drive');
     } catch (e) {
+      const msg = friendlyError(e);
+      if ((e as { code?: string })?.code === 'cancelled') return;
       errorFeedback();
-      setError(friendlyError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const forgot = async () => {
-    const e1 = emailProblem(email);
-    if (e1) return setError(t('Enter your email above first'));
-    try {
-      await account.resetPassword(email);
-      toast.show(t('Password reset email sent'), 'info', 'email-outline');
-    } catch (e) {
-      setError(friendlyError(e));
+      toast.show(msg, 'danger');
     }
   };
 
@@ -117,77 +102,100 @@ function SignedOut() {
       <Animated.View entering={enterItem(0)}>
         <Clay rounded="xl" style={{ gap: space.md }}>
           <Row>
-            <IconBlob name="cloud-lock-outline" color={colors.sky} soft={colors.skySoft} size={48} />
+            <IconBlob name="google-drive" color={colors.teal} soft={colors.tealSoft} size={56} />
             <View style={{ flex: 1 }}>
-              <Text variant="subheading">{t('Keep a copy safe in the cloud')}</Text>
+              <Text variant="subheading">{t('Back up to your Google Drive')}</Text>
               <Text variant="caption" tone="muted">
-                {t('A daily backup of your shop, so a lost or broken phone doesn’t lose your accounts.')}
+                {t('Free with the space in your Google account')}
               </Text>
             </View>
           </Row>
-          <Segmented<'in' | 'up'>
-            options={[
-              { value: 'in', label: t('Sign in') },
-              { value: 'up', label: t('Create account') },
-            ]}
-            value={mode}
-            onChange={(v) => {
-              setMode(v);
-              setError(null);
-            }}
-          />
-          {mode === 'up' ? <Field label={t('Your name')} value={name} onChangeText={setName} autoComplete="name" placeholder={t('Optional')} /> : null}
-          <Field label={t('Email')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" autoCorrect={false} />
-          <Field
-            label={t('Password')}
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry={!show}
-            autoCapitalize="none"
-            autoComplete={mode === 'up' ? 'new-password' : 'current-password'}
-            hint={mode === 'up' ? t('At least 8 characters with letters and numbers') : undefined}
-            right={<IconButton icon={show ? 'eye-off-outline' : 'eye-outline'} size={36} onPress={() => setShow(!show)} accessibilityLabel={show ? t('Hide password') : t('Show password')} />}
-          />
-          {error ? (
-            <Text variant="label" tone="danger">
-              {error}
-            </Text>
-          ) : null}
-          <ClayButton label={mode === 'up' ? t('Create account') : t('Sign in')} icon={mode === 'up' ? 'account-plus-outline' : 'login'} onPress={submit} loading={busy} full />
-          {mode === 'in' ? <ClayButton label={t('Forgot password?')} variant="ghost" size="sm" onPress={forgot} /> : null}
+          {POINTS.map(([icon, text]) => (
+            <Row key={icon} style={{ alignItems: 'flex-start' }}>
+              <Icon name={icon as never} size={20} color={colors.teal} />
+              <Text variant="body" tone="soft" style={{ flex: 1 }}>
+                {t(text)}
+              </Text>
+            </Row>
+          ))}
+          <ClayButton label={t('Continue with Google')} icon="google" variant="teal" onPress={connect} loading={account.busy === 'connect'} full />
           <Text variant="caption" tone="muted" align="center">
-            {mode === 'up' ? `${t('By creating an account you agree to our privacy policy.')} ` : ''}
-            {t('Your shop data stays on this phone unless you back it up.')}{' '}
-            <Text variant="caption" color={colors.primary} onPress={() => Linking.openURL(PRIVACY_URL)} accessibilityRole="link">
-              {t('Privacy Policy')}
-            </Text>
+            {t('The app works fully without this. Your data stays on this phone until you connect.')}
           </Text>
         </Clay>
       </Animated.View>
+      <ClayButton label={t('Privacy policy')} icon="shield-account-outline" variant="ghost" onPress={() => Linking.openURL(PRIVACY_URL)} />
     </>
   );
 }
 
-function SignedIn() {
+/** Asked once after connecting; can be changed any time on the Backup screen. */
+function FrequencySheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { settings, update } = useSettings();
+  const [choice, setChoice] = useState<BackupFrequency>(settings.backupFrequency);
+  useEffect(() => {
+    if (visible) setChoice(settings.backupFrequency);
+  }, [visible, settings.backupFrequency]);
+  const options: Array<[BackupFrequency, string, string, string]> = [
+    ['daily', 'calendar-today', 'Every day', 'Best for a busy shop. You lose at most a day’s work.'],
+    ['weekly', 'calendar-week', 'Every week', 'Uses less internet.'],
+    ['manual', 'gesture-tap', 'Only when I tap “Back up now”', 'Nothing happens by itself.'],
+  ];
+  const save = () => {
+    update({ backupFrequency: choice, backupAsked: true });
+    onClose();
+  };
+  return (
+    <Sheet
+      visible={visible}
+      onClose={save}
+      title={t('How often should we back up?')}
+      subtitle={t('You can change this later on this screen.')}
+      footer={<ClayButton label={t('Save')} icon="check" onPress={save} full />}
+    >
+      {options.map(([value, icon, title, sub]) => {
+        const on = choice === value;
+        return (
+          <Pressable key={value} onPress={() => setChoice(value)} accessibilityRole="radio" accessibilityState={{ selected: on }}>
+            <View style={[styles.option, on && styles.optionOn]}>
+              <IconBlob name={icon as never} color={on ? colors.teal : colors.muted} soft={on ? colors.tealSoft : colors.sunken} size={40} />
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyStrong">{t(title)}</Text>
+                <Text variant="caption" tone="muted">
+                  {t(sub)}
+                </Text>
+              </View>
+              <Icon name={on ? 'radiobox-marked' : 'radiobox-blank'} size={22} color={on ? colors.teal : colors.muted} />
+            </View>
+          </Pressable>
+        );
+      })}
+    </Sheet>
+  );
+}
+
+function Connected() {
   const account = useAccount();
   const toast = useToast();
   const confirm = useConfirm();
-  const restore = useRestore();
+  const restore = useRestoreSnapshot();
   const { settings, update, locale } = useSettings();
   const user = account.user!;
-  const [backups, setBackups] = useState<CloudBackupMeta[] | null>(null);
+  const [backups, setBackups] = useState<DriveBackup[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [empty, setEmpty] = useState(false);
+  const [asking, setAsking] = useState(!settings.backupAsked);
 
   const load = useCallback(async () => {
     setLoadError(null);
     try {
       setBackups(await account.listBackups());
+      setEmpty(await account.shopIsEmpty());
     } catch (e) {
       setLoadError(friendlyError(e));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [account.user?.uid]);
+  }, [user.email]);
 
   useFocusEffect(
     useCallback(() => {
@@ -200,47 +208,120 @@ function SignedIn() {
   }, [account.busy]);
 
   const backupNow = async () => {
+    if (empty && backups && backups.length > 0) {
+      const ok = await confirm({
+        title: t('Back up an empty shop?'),
+        message: t('This phone has no products or sales yet. A new backup pushes out your oldest one. To bring your shop to this phone, restore a backup instead.'),
+        confirmLabel: t('Back up anyway'),
+        tone: 'warning',
+        icon: 'alert-outline',
+      });
+      if (!ok) return;
+    }
     try {
-      const m = await account.backupNow();
+      const b = await account.backupNow();
       successFeedback();
-      toast.show(t('Backed up ({kb} KB)', { kb: Math.max(1, Math.round(m.bytes / 1024)) }), 'success', 'cloud-check-outline');
+      toast.show(t('Backed up to Google Drive ({size})', { size: formatBytes(b.bytes) }), 'success', 'cloud-check-outline');
     } catch (e) {
       errorFeedback();
       toast.show(friendlyError(e), 'danger');
     }
   };
 
-  const restoreOne = async (m: CloudBackupMeta) => {
+  const restoreOne = async (b: DriveBackup) => {
     try {
-      const text = await account.download(m);
-      await restore(text, t('cloud backup from {dateTime}', { dateTime: formatDateTime(m.createdAt, locale) }));
+      const path = await account.downloadForRestore(b);
+      await restore(path, t('Google Drive backup from {dateTime}', { dateTime: formatDateTime(b.createdAt, locale) }));
+      load();
     } catch (e) {
       errorFeedback();
       toast.show(friendlyError(e), 'danger');
     }
   };
 
-  const signOut = async () => {
+  const disconnect = async () => {
     const ok = await confirm({
-      title: t('Sign out?'),
-      message: t('Your data stays on this phone. Daily cloud backups stop until you sign in again.'),
-      confirmLabel: t('Sign out'),
+      title: t('Disconnect Google Drive?'),
+      message: t('Your data stays on this phone and your backups stay in Google Drive. Automatic backups stop until you connect again.'),
+      confirmLabel: t('Disconnect'),
       tone: 'warning',
-      icon: 'logout',
+      icon: 'link-variant-off',
     });
     if (!ok) return;
-    await account.signOut();
-    toast.show(t('Signed out'), 'info');
+    await account.disconnect();
+    toast.show(t('Disconnected'), 'info');
+  };
+
+  const deleteAll = async () => {
+    const ok = await confirm({
+      title: t('Delete all backups and disconnect?'),
+      message: t('This can’t be undone.'),
+      details: [
+        t('Every Dukaan360 backup in {email} is deleted', { email: user.email }),
+        t('Dukaan360 loses access to your Google account'),
+        t('Data on this phone stays as it is'),
+      ],
+      confirmLabel: t('Delete backups'),
+      tone: 'danger',
+      icon: 'delete-forever-outline',
+      requireText: 'DELETE',
+    });
+    if (!ok) return;
+    try {
+      const n = await account.deleteEverything();
+      successFeedback();
+      toast.show(tn('{count} backup deleted', '{count} backups deleted', n), 'info');
+    } catch (e) {
+      errorFeedback();
+      toast.show(friendlyError(e), 'danger');
+    }
   };
 
   const pct = Math.round(account.progress * 100);
+  const working =
+    account.stage === 'preparing'
+      ? t('Preparing…')
+      : account.stage === 'uploading'
+        ? t('Uploading… {pct}%', { pct })
+        : account.stage === 'downloading'
+          ? t('Downloading… {pct}%', { pct })
+          : account.stage === 'checking'
+            ? t('Checking…')
+            : null;
+  const next = nextBackupAt(settings.backupFrequency, settings.lastCloudBackupAt, Date.now());
+  const frequencyLabel: Record<BackupFrequency, string> = { daily: t('Every day'), weekly: t('Every week'), manual: t('Only when I tap') };
 
   return (
     <>
-      <Animated.View entering={enterItem(0)}>
-        <Clay rounded="xl" style={{ gap: space.sm }}>
+      {empty && backups && backups.length > 0 ? (
+        <Animated.View entering={enterItem(0)}>
+          <Clay rounded="xl" style={[styles.note, { backgroundColor: colors.tealSoft }]}>
+            <Row style={{ alignItems: 'flex-start' }}>
+              <Icon name="cellphone-arrow-down" size={22} color={colors.teal} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text variant="bodyStrong">{t('Your shop is in Google Drive')}</Text>
+                <Text variant="caption" tone="soft">
+                  {t('This phone is empty. Restore your latest backup to bring your products, accounts and history here.')}
+                </Text>
+              </View>
+            </Row>
+            <ClayButton
+              label={t('Restore latest backup')}
+              icon="backup-restore"
+              variant="teal"
+              onPress={() => restoreOne(backups[0])}
+              loading={account.busy === 'download'}
+              disabled={account.busy != null}
+              full
+            />
+          </Clay>
+        </Animated.View>
+      ) : null}
+
+      <Animated.View entering={enterItem(1)}>
+        <Clay rounded="xl" style={{ gap: space.md }}>
           <Row>
-            <IconBlob name="account-circle-outline" color={colors.teal} soft={colors.tealSoft} size={48} />
+            <IconBlob name="google-drive" color={colors.teal} soft={colors.tealSoft} size={48} />
             <View style={{ flex: 1 }}>
               <Text variant="bodyStrong" numberOfLines={1}>
                 {user.name || user.email}
@@ -249,53 +330,32 @@ function SignedIn() {
                 {user.email}
               </Text>
             </View>
-            {user.verified ? <Badge label={t('Verified')} tone="success" icon="check" /> : <Badge label={t('Not verified')} tone="warning" />}
+            <Badge label={t('Connected')} tone="success" icon="check" />
           </Row>
-          {!user.verified ? (
-            <View style={styles.note}>
+          <Divider />
+          <View style={{ gap: 2 }}>
+            <Text variant="subheading">
+              {settings.lastCloudBackupAt ? t('Last backup {dateTime}', { dateTime: formatDateTime(settings.lastCloudBackupAt, locale) }) : t('No backup yet')}
+            </Text>
+            <Text variant="caption" tone="muted">
+              {[
+                settings.lastCloudBackupBytes ? formatBytes(settings.lastCloudBackupBytes) : null,
+                next && settings.backupAsked ? t('Next: {dateTime}', { dateTime: formatDateTime(next, locale) }) : null,
+                settings.backupFrequency === 'manual' ? t('Automatic backups are off') : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+          </View>
+          {account.autoError ? (
+            <View style={[styles.note, { backgroundColor: colors.warningSoft }]}>
               <Text variant="caption" tone="soft">
-                {t('We sent a link to {email}. Open it so you can get back into your account if you forget the password.', { email: user.email })}
+                {t('The last automatic backup did not finish: {reason}', { reason: account.autoError })}
               </Text>
-              <Row>
-                <ClayButton
-                  label={t('I’ve verified')}
-                  variant="neutral"
-                  size="sm"
-                  onPress={async () => {
-                    await account.refresh().catch(() => undefined);
-                  }}
-                />
-                <ClayButton
-                  label={t('Send again')}
-                  variant="ghost"
-                  size="sm"
-                  onPress={async () => {
-                    try {
-                      await account.resendVerification();
-                      toast.show(t('Verification email sent'), 'info');
-                    } catch (e) {
-                      toast.show(friendlyError(e), 'danger');
-                    }
-                  }}
-                />
-              </Row>
             </View>
           ) : null}
-        </Clay>
-      </Animated.View>
-
-      <Animated.View entering={enterItem(1)}>
-        <Clay rounded="xl" style={{ gap: space.md }}>
-          <Row>
-            <View style={{ flex: 1 }}>
-              <Text variant="subheading">{t('Cloud backup')}</Text>
-              <Text variant="caption" tone="muted">
-                {settings.lastCloudBackupAt ? t('Last backup {dateTime}', { dateTime: formatDateTime(settings.lastCloudBackupAt, locale) }) : t('No cloud backup yet')}
-              </Text>
-            </View>
-          </Row>
           <ClayButton
-            label={account.busy === 'backup' ? t('Backing up… {pct}%', { pct }) : t('Back up now')}
+            label={working && account.busy === 'backup' ? working : t('Back up now')}
             icon="cloud-upload-outline"
             variant="success"
             onPress={backupNow}
@@ -303,26 +363,42 @@ function SignedIn() {
             disabled={account.busy != null}
             full
           />
+        </Clay>
+      </Animated.View>
+
+      <Animated.View entering={enterItem(2)}>
+        <Clay rounded="xl" style={{ gap: space.md }}>
+          <Text variant="label" tone="soft">
+            {t('Back up by itself')}
+          </Text>
+          <Segmented
+            options={(['daily', 'weekly', 'manual'] as BackupFrequency[]).map((v) => ({ value: v, label: frequencyLabel[v] }))}
+            value={settings.backupFrequency}
+            onChange={(v) => update({ backupFrequency: v, backupAsked: true })}
+          />
           <Row>
             <View style={{ flex: 1 }}>
-              <Text variant="bodyStrong">{t('Back up every day')}</Text>
+              <Text variant="bodyStrong">{t('Only on Wi-Fi')}</Text>
               <Text variant="caption" tone="muted">
-                {t('When the app is open and online. The last 5 backups are kept.')}
+                {t('Automatic backups wait for Wi-Fi. “Back up now” always works.')}
               </Text>
             </View>
-            <ClaySwitch value={settings.autoCloudBackup} onChange={(v) => update({ autoCloudBackup: v })} accessibilityLabel={t('Back up every day')} />
+            <ClaySwitch value={settings.backupWifiOnly} onChange={(v) => update({ backupWifiOnly: v })} accessibilityLabel={t('Only on Wi-Fi')} />
           </Row>
         </Clay>
       </Animated.View>
 
       <Text variant="subheading" style={{ marginTop: space.sm }}>
-        {t('Backups in the cloud')}
+        {t('Backups in Google Drive')}
       </Text>
       <Clay rounded="xl" style={{ gap: 2 }}>
         {loadError ? (
-          <Text variant="label" tone="danger">
-            {loadError}
-          </Text>
+          <View style={{ gap: space.sm }}>
+            <Text variant="label" tone="danger">
+              {loadError}
+            </Text>
+            <ClayButton label={t('Try again')} icon="refresh" variant="neutral" size="sm" onPress={load} />
+          </View>
         ) : backups == null ? (
           <Text variant="caption" tone="muted">
             {t('Loading…')}
@@ -330,23 +406,31 @@ function SignedIn() {
         ) : backups.length === 0 ? (
           <EmptyState icon="cloud-outline" title={t('No backups yet')} message={t('Tap “Back up now” to make the first one.')} />
         ) : (
-          backups.map((m, i) => (
-            <View key={m.id}>
+          backups.map((b, i) => (
+            <View key={b.id}>
               {i > 0 ? <Divider /> : null}
               <Row style={{ paddingVertical: 6 }}>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text variant="bodyStrong">{formatDateTime(m.createdAt, locale)}</Text>
+                  <Row style={{ gap: space.xs }}>
+                    <Text variant="bodyStrong">{formatDateTime(b.createdAt, locale)}</Text>
+                    {i === 0 ? <Badge label={t('Latest')} tone="success" /> : null}
+                  </Row>
                   <Text variant="caption" tone="muted" numberOfLines={2}>
-                    {[m.deviceName, tn('{count} product', '{count} products', m.counts.products ?? 0), tn('{count} sale', '{count} sales', m.counts.sales ?? 0), `${Math.max(1, Math.round(m.bytes / 1024))} KB`]
+                    {[
+                      b.device,
+                      tn('{count} product', '{count} products', b.counts.products),
+                      tn('{count} sale', '{count} sales', b.counts.sales),
+                      formatBytes(b.bytes),
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </Text>
                 </View>
                 <ClayButton
-                  label={account.busy === 'download' ? `${pct}%` : t('Restore')}
+                  label={account.busy === 'download' && working ? working : t('Restore')}
                   variant="neutral"
                   size="sm"
-                  onPress={() => restoreOne(m)}
+                  onPress={() => restoreOne(b)}
                   disabled={account.busy != null}
                 />
               </Row>
@@ -355,94 +439,48 @@ function SignedIn() {
         )}
       </Clay>
       <Text variant="caption" tone="muted">
-        {t('Backups are stored in your private area of the app’s Firebase project. Only you can read them.')}
+        {t('Backups are saved in a hidden folder of {email}’s Google Drive and use its storage. Only Dukaan360 can open them. The newest {count} are kept.', {
+          email: user.email,
+          count: KEEP_BACKUPS,
+        })}
       </Text>
 
-      <ClayButton label={t('Sign out')} icon="logout" variant="neutral" onPress={signOut} />
+      <ClayButton label={t('Disconnect')} icon="link-variant-off" variant="neutral" onPress={disconnect} disabled={account.busy != null} />
 
-      <Clay rounded="xl" style={[styles.danger]}>
+      <Clay rounded="xl" style={styles.danger}>
         <Text variant="subheading" tone="danger">
-          {t('Delete account')}
+          {t('Delete backups')}
         </Text>
         <Text variant="caption" tone="soft">
-          {t('Deletes your account and every cloud backup for good. The data on this phone is not touched.')}
+          {t('Deletes every backup from your Google Drive and disconnects. The data on this phone is not touched.')}
         </Text>
-        <ClayButton label={t('Delete my account')} icon="account-remove-outline" variant="danger" onPress={() => setDeleting(true)} />
+        <ClayButton
+          label={t('Delete all backups')}
+          icon="delete-forever-outline"
+          variant="danger"
+          onPress={deleteAll}
+          loading={account.busy === 'delete'}
+          disabled={account.busy != null}
+        />
       </Clay>
-      <DeleteSheet visible={deleting} onClose={() => setDeleting(false)} />
+      <ClayButton label={t('Privacy policy')} icon="shield-account-outline" variant="ghost" onPress={() => Linking.openURL(PRIVACY_URL)} />
+      <FrequencySheet visible={asking} onClose={() => setAsking(false)} />
     </>
   );
 }
 
-/** Google Play requires deleting the account from inside the app: password, then type DELETE. */
-function DeleteSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const account = useAccount();
-  const confirm = useConfirm();
-  const toast = useToast();
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    if (visible) {
-      setPassword('');
-      setError(null);
-    }
-  }, [visible]);
-
-  const go = async () => {
-    if (!password) return setError(t('Enter your password'));
-    setError(null);
-    setBusy(true);
-    try {
-      await account.confirmPassword(password);
-    } catch (e) {
-      setBusy(false);
-      return setError(friendlyError(e));
-    }
-    setBusy(false);
-    const ok = await confirm({
-      title: t('Delete your account for good?'),
-      message: t('This can’t be undone.'),
-      details: [t('Your sign-in is removed'), t('All cloud backups are deleted'), t('Data on this phone stays as it is')],
-      confirmLabel: t('Delete account'),
-      tone: 'danger',
-      icon: 'account-remove-outline',
-      requireText: 'DELETE',
-    });
-    if (!ok) return;
-    setBusy(true);
-    try {
-      await account.deleteAccount(password);
-      successFeedback();
-      onClose();
-      toast.show(t('Account deleted'), 'info');
-    } catch (e) {
-      errorFeedback();
-      setError(friendlyError(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Sheet
-      visible={visible}
-      onClose={onClose}
-      title={t('Delete account')}
-      subtitle={t('For your safety, enter your password first.')}
-      footer={<ClayButton label={t('Continue')} icon="arrow-right" variant="danger" onPress={go} loading={busy} full />}
-    >
-      <Field label={t('Password')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoFocus />
-      {error ? (
-        <Text variant="label" tone="danger">
-          {error}
-        </Text>
-      ) : null}
-    </Sheet>
-  );
-}
-
 const styles = StyleSheet.create({
-  note: { gap: space.sm, padding: space.md, borderRadius: radius.md, backgroundColor: colors.warningSoft },
+  note: { gap: space.sm, padding: space.md, borderRadius: radius.md },
   danger: { gap: space.sm, marginTop: space.lg, borderWidth: 1, borderColor: 'rgba(194, 65, 45, 0.25)' },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    padding: space.md,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    marginBottom: space.sm,
+  },
+  optionOn: { borderColor: colors.teal, backgroundColor: colors.tealSoft },
 });

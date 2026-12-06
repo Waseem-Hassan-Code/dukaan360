@@ -8,6 +8,7 @@ import type { ReceiptBusiness } from '@/lib/receiptHtml';
 import { brandsLine, type BusinessType } from '@/lib/business';
 import type { DocumentExtras } from '@/lib/documentHtml';
 import { configureFeedback } from './feedback';
+import type { BackupFrequency } from '@/lib/backupSchedule';
 
 export type Settings = {
   onboarded: boolean;
@@ -68,9 +69,15 @@ export type Settings = {
   staffRecoveryHash: string | null;
   staffRecoverySalt: string | null;
 
-  /** Back up to the cloud by itself once a day while signed in. */
-  autoCloudBackup: boolean;
+  /** How often to back up to Google Drive by itself (when the app is opened or comes back). */
+  backupFrequency: BackupFrequency;
+  /** Only back up automatically on Wi-Fi (manual backups always run). */
+  backupWifiOnly: boolean;
+  /** The shopkeeper has chosen how often to back up (asked once after connecting Google Drive). */
+  backupAsked: boolean;
   lastCloudBackupAt: string | null;
+  /** Size of the last Drive backup, in bytes. */
+  lastCloudBackupBytes: number | null;
 
   beep: boolean;
   haptics: boolean;
@@ -132,8 +139,11 @@ export function defaultSettings(): Settings {
     cashierCanReturn: false,
     staffRecoveryHash: null,
     staffRecoverySalt: null,
-    autoCloudBackup: true,
+    backupFrequency: 'daily',
+    backupWifiOnly: false,
+    backupAsked: false,
     lastCloudBackupAt: null,
+    lastCloudBackupBytes: null,
     beep: true,
     haptics: true,
     hardwareScanner: false,

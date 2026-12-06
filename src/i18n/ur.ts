@@ -5,6 +5,7 @@ import { UR4 } from './ur/part4';
 import { UR5 } from './ur/part5';
 import { UR6 } from './ur/part6';
 import { UR7 } from './ur/part7';
+import { UR8 } from './ur/part8';
 
 /**
  * Urdu. Keys are the English text exactly as written in the code; values keep
@@ -12,4 +13,4 @@ import { UR7 } from './ur/part7';
  * words (بل، کھاتہ، ادھار، اسٹاک) over formal ones. A native speaker should
  * read it through before release. `npx tsx scripts/i18n-keys.ts` lists anything missing.
  */
-export const UR: Record<string, string> = { ...UR1, ...UR2, ...UR3, ...UR4, ...UR5, ...UR6, ...UR7 };
+export const UR: Record<string, string> = { ...UR1, ...UR2, ...UR3, ...UR4, ...UR5, ...UR6, ...UR7, ...UR8 };

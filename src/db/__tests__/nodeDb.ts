@@ -11,7 +11,7 @@ type NodeDatabase = { exec(sql: string): void; prepare(sql: string): NodeStateme
  * Runs the app's repositories on Node's built-in SQLite (node:sqlite), so the
  * real SQL is tested without a phone. Returns null where node:sqlite is missing.
  */
-export function openTestDb(): (Db & { close(): void }) | null {
+export function openTestDb(path = ':memory:'): (Db & { close(): void }) | null {
   let mod: { DatabaseSync: new (path: string) => NodeDatabase } | undefined;
   try {
     mod = (process as unknown as { getBuiltinModule(id: string): typeof mod }).getBuiltinModule('node:sqlite');
@@ -19,7 +19,7 @@ export function openTestDb(): (Db & { close(): void }) | null {
     mod = undefined;
   }
   if (!mod) return null;
-  const db = new mod.DatabaseSync(':memory:');
+  const db = new mod.DatabaseSync(path);
   const plain = (row: unknown) => (row ? { ...(row as object) } : null);
   return {
     async execAsync(sql) {

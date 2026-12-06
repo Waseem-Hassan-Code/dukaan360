@@ -1,29 +1,18 @@
 rules_version = '2';
 
-// Dukaan360: each signed-in user can only read and write their own folder.
+// Dukaan360: backups live in each shopkeeper's own Google Drive.
+// Firestore only keeps one short note per user about their latest backup.
 // Paste this into Firebase console > Firestore Database > Rules, then Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isOwner(userId) {
-      return request.auth != null && request.auth.uid == userId;
-    }
-
     match /users/{userId} {
-      allow read, write: if isOwner(userId);
-
-      match /backups/{backupId} {
-        allow read, delete: if isOwner(userId);
-        allow create, update: if isOwner(userId)
-          && request.resource.data.chunks is int
-          && request.resource.data.chunks <= 500;
-
-        match /chunks/{chunkId} {
-          allow read, delete: if isOwner(userId);
-          allow create, update: if isOwner(userId)
-            && request.resource.data.data is string
-            && request.resource.data.data.size() <= 750000;
-        }
-      }
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly([
+          'email', 'businessName', 'lastBackupAt', 'lastBackupBytes', 'lastBackupName',
+          'backupsKept', 'device', 'appVersion', 'updatedAt'
+        ]);
     }
 
     // Everything else is closed.

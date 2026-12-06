@@ -162,12 +162,12 @@ function LockScreen() {
   );
 }
 
-/** Owner forgot their PIN: prove it with the recovery code or the account password, then choose a new PIN. */
+/** Owner forgot their PIN: prove it with the recovery code or the connected Google account, then choose a new PIN. */
 function RecoverySheet({ owner, visible, onClose, onDone }: { owner: Staff | null; visible: boolean; onClose: () => void; onDone: (s: Staff) => void }) {
   const db = useDb();
   const { settings } = useSettings();
   const account = useAccount();
-  const [mode, setMode] = useState<'code' | 'password'>('code');
+  const [mode, setMode] = useState<'code' | 'google'>('code');
   const [secret, setSecret] = useState('');
   const [pin, setPin] = useState('');
   const [pin2, setPin2] = useState('');
@@ -179,7 +179,7 @@ function RecoverySheet({ owner, visible, onClose, onDone }: { owner: Staff | nul
       setPin('');
       setPin2('');
       setError(null);
-      setMode(settings.staffRecoveryHash ? 'code' : 'password');
+      setMode(settings.staffRecoveryHash ? 'code' : 'google');
     }
   }, [visible, settings.staffRecoveryHash]);
   if (!owner) return null;
@@ -195,7 +195,7 @@ function RecoverySheet({ owner, visible, onClose, onDone }: { owner: Staff | nul
         const ok = !!settings.staffRecoveryHash && !!settings.staffRecoverySalt && verifyPin(normaliseRecoveryCode(secret), settings.staffRecoverySalt, settings.staffRecoveryHash);
         if (!ok) throw new Error(t('That recovery code is not right.'));
       } else {
-        await account.confirmPassword(secret);
+        await account.confirmOwner();
       }
       await changePin(db, owner.id, pin);
       successFeedback();
@@ -213,28 +213,30 @@ function RecoverySheet({ owner, visible, onClose, onDone }: { owner: Staff | nul
       visible={visible}
       onClose={onClose}
       title={t('Reset owner PIN')}
-      subtitle={mode === 'code' ? t('Enter the recovery code you wrote down when you turned on staff PINs.') : t('Enter your Dukaan360 account password.')}
+      subtitle={mode === 'code' ? t('Enter the recovery code you wrote down when you turned on staff PINs.') : t('Choose the Google account this shop backs up to, then set a new PIN.')}
       footer={<ClayButton label={t('Set new PIN')} icon="lock-reset" onPress={save} loading={busy} full />}
     >
       {mode === 'code' ? (
         <Field label={t('Recovery code')} value={secret} onChangeText={setSecret} placeholder={t('XXXX-XXXX')} autoCapitalize="characters" autoCorrect={false} />
-      ) : (
-        <Field label={t('Password for {email}', { email: account.user?.email ?? t('your account') })} value={secret} onChangeText={setSecret} secureTextEntry autoCapitalize="none" />
-      )}
+      ) : account.user ? (
+        <Text variant="caption" tone="soft">
+          {t('Google will ask you to pick {email} when you tap “Set new PIN”.', { email: account.user.email })}
+        </Text>
+      ) : null}
       {account.user && settings.staffRecoveryHash ? (
         <ClayButton
-          label={mode === 'code' ? t('Use my account password instead') : t('Use the recovery code instead')}
+          label={mode === 'code' ? t('Use my Google account instead') : t('Use the recovery code instead')}
           variant="ghost"
           size="sm"
           onPress={() => {
-            setMode(mode === 'code' ? 'password' : 'code');
+            setMode(mode === 'code' ? 'google' : 'code');
             setSecret('');
           }}
         />
       ) : null}
-      {mode === 'password' && !account.user ? (
+      {mode === 'google' && !account.user ? (
         <Text variant="caption" tone="warning">
-          {t('No recovery code was saved and you are not signed in to an account. Reinstalling the app and restoring a backup is the only way back in.')}
+          {t('No recovery code was saved and Google Drive backup is not connected. Reinstalling the app and restoring a backup is the only way back in.')}
         </Text>
       ) : null}
       <Row style={{ alignItems: 'flex-start' }}>
