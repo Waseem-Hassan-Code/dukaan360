@@ -1,52 +1,303 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-show="en">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Delete your Dukaan360 account</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Delete your data · Dukaan360</title>
+<meta name="description" content="How to delete your Dukaan360 backups and disconnect your Google account.">
+<meta name="theme-color" content="#F3EEE8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1B1613" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,<svg viewBox='0 0 64 64' aria-hidden='true'>  <defs>    <linearGradient id='lg' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23F08A5D'/><stop offset='0.55' stop-color='%23E2653A'/><stop offset='1' stop-color='%23B9461F'/></linearGradient>    <radialGradient id='lh' cx='0.32' cy='0.3' r='0.55'><stop offset='0' stop-color='%23fff' stop-opacity='0.35'/><stop offset='1' stop-color='%23fff' stop-opacity='0'/></radialGradient>  </defs>  <rect x='4' y='4' width='56' height='56' rx='17' fill='url(%23lg)'/>  <rect x='4' y='4' width='56' height='56' rx='17' fill='url(%23lh)'/>  <rect x='14' y='16' width='36' height='4' rx='2' fill='%23FFF7F1'/>  <path d='M14 20h9a4.5 4.5 0 0 1-9 0zM32 20h9a4.5 4.5 0 0 1-9 0z' fill='%23FFF7F1'/>  <path d='M23 20h9a4.5 4.5 0 0 1-9 0zM41 20h9a4.5 4.5 0 0 1-9 0z' fill='%23FDD3BF'/>  <g fill='%23FFF7F1'><rect x='18' y='32' width='2.6' height='15' rx='0.6'/><rect x='22' y='32' width='1.2' height='15' rx='0.5'/><rect x='24.6' y='32' width='2.2' height='15' rx='0.6'/><rect x='28.2' y='32' width='1.2' height='15' rx='0.5'/><rect x='30.8' y='32' width='2.8' height='15' rx='0.6'/><rect x='35' y='32' width='1.2' height='15' rx='0.5'/><rect x='37.6' y='32' width='2.2' height='15' rx='0.6'/><rect x='41.2' y='32' width='1.2' height='15' rx='0.5'/><rect x='43.6' y='32' width='2.4' height='15' rx='0.6'/></g></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-  body { font-family: -apple-system, Roboto, 'Segoe UI', Arial, sans-serif; color: #2B2118; background: #F3EEE8; margin: 0; line-height: 1.6; }
-  main { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { color: #E8673A; }
-  .card { background: #FDFAF6; border-radius: 16px; padding: 8px 20px 16px; box-shadow: 0 6px 18px rgba(120, 80, 40, 0.08); margin: 16px 0; }
-  .muted { color: #8A7B6C; }
+:root {
+  --bg: #F3EEE8; --bg-deep: #EAE1D7; --surface: rgba(253, 250, 246, 0.78); --surface-solid: #FBF8F4;
+  --sunken: rgba(234, 225, 215, 0.7); --ink: #2B2118; --ink-soft: #5C4E42; --muted: #8C7D70; --line: #E2D7CB;
+  --primary: #E8673A; --primary-deep: #C24E24; --primary-soft: #FBE3D7;
+  --teal: #2F7D74; --teal-deep: #1F5C55; --teal-soft: #D6ECE8;
+  --success: #3E9E68; --success-soft: #DAF0E2; --danger: #D2473F; --danger-soft: #F9DFDB;
+  --warning: #C9861C; --warning-soft: #F8EACB; --sky: #4C8DD9; --sky-soft: #DDE9F8; --plum: #8A5CC2; --plum-soft: #EBE0F6;
+  --clay: 0 14px 30px rgba(120, 82, 48, 0.10), 0 3px 8px rgba(120, 82, 48, 0.07),
+          inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.6),
+          inset -4px -6px 14px rgba(176, 140, 104, 0.10);
+  --well: inset 2px 3px 6px rgba(150, 115, 85, 0.16), inset -2px -2px 5px rgba(255, 255, 255, 0.8);
+  --glow-a: rgba(232, 103, 58, 0.16); --glow-b: rgba(47, 125, 116, 0.13);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1B1613; --bg-deep: #141010; --surface: rgba(48, 40, 35, 0.78); --surface-solid: #2A231F;
+    --sunken: rgba(14, 11, 9, 0.5); --ink: #F5EDE5; --ink-soft: #D2C4B7; --muted: #A29385; --line: #3B322B;
+    --primary: #EE7446; --primary-deep: #FF9F78; --primary-soft: #46281C;
+    --teal: #36958A; --teal-deep: #7AD3C7; --teal-soft: #1B3835;
+    --success: #4FBA7E; --success-soft: #1C3527; --danger: #F0675D; --danger-soft: #46221F;
+    --warning: #E3A440; --warning-soft: #41321A; --sky: #6FA9EE; --sky-soft: #1D2E45; --plum: #AC86E0; --plum-soft: #322642;
+    --clay: 0 14px 30px rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.35),
+            inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+            inset -4px -6px 14px rgba(0, 0, 0, 0.30);
+    --well: inset 2px 3px 6px rgba(0, 0, 0, 0.5), inset -1px -1px 3px rgba(255, 255, 255, 0.05);
+    --glow-a: rgba(238, 116, 70, 0.14); --glow-b: rgba(54, 149, 138, 0.12);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  margin: 0; color: var(--ink); background: var(--bg);
+  font: 16px/1.65 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background-image: radial-gradient(42rem 30rem at 0% -10%, var(--glow-a), transparent 70%),
+                    radial-gradient(38rem 28rem at 110% 20%, var(--glow-b), transparent 70%);
+  background-attachment: fixed;
+}
+[lang="ur"] { font-family: 'Noto Naskh Arabic', 'Nunito', system-ui, sans-serif; line-height: 2; }
+a { color: var(--primary-deep); font-weight: 700; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+main { overflow-wrap: anywhere; max-width: 820px; margin: 0 auto; padding: 18px 18px 64px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 6px 0 18px; }
+.brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--ink); }
+.brand svg { width: 46px; height: 46px; filter: drop-shadow(0 6px 10px rgba(194, 78, 36, 0.30)); }
+.brand b { font-size: 1.25rem; font-weight: 900; letter-spacing: -0.01em; }
+.brand small { display: block; color: var(--muted); font-weight: 700; font-size: 0.78rem; margin-top: -2px; }
+.seg { display: inline-flex; padding: 4px; gap: 4px; border-radius: 999px; background: var(--sunken); box-shadow: var(--well); }
+.seg button, .seg a {
+  border: 0; cursor: pointer; font: inherit; font-weight: 800; font-size: 0.9rem; color: var(--ink-soft);
+  background: transparent; padding: 7px 14px; border-radius: 999px; text-decoration: none; line-height: 1.3;
+}
+.seg .on { background: var(--surface-solid); color: var(--ink); box-shadow: 0 3px 8px rgba(120, 82, 48, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.7); }
+.seg .ur { font-family: 'Noto Naskh Arabic', sans-serif; font-weight: 700; }
+.nav { margin: 0 0 18px; }
+.clay {
+  background: var(--surface); border-radius: 26px; box-shadow: var(--clay); padding: 22px 22px;
+  backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2);
+}
+.hero { padding: 28px 24px; display: grid; gap: 6px; }
+.hero h1 { margin: 0; font-size: clamp(1.8rem, 5vw, 2.4rem); line-height: 1.15; font-weight: 900; letter-spacing: -0.02em; }
+[lang="ur"] .hero h1 { line-height: 1.6; letter-spacing: 0; }
+.hero p { margin: 0; color: var(--ink-soft); font-size: 1.05rem; }
+.chip { display: inline-flex; align-items: center; gap: 6px; width: fit-content; padding: 4px 12px; border-radius: 999px; font-size: 0.82rem; font-weight: 800; background: var(--primary-soft); color: var(--primary-deep); }
+.chip.teal { background: var(--teal-soft); color: var(--teal-deep); }
+.chip.success { background: var(--success-soft); color: var(--success); }
+.grid { display: grid; gap: 16px; margin-top: 16px; }
+.facts { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-top: 16px; }
+.fact { display: flex; gap: 12px; align-items: flex-start; padding: 16px; }
+.fact b { display: block; font-weight: 900; }
+.fact span { color: var(--ink-soft); font-size: 0.95rem; }
+.blob { flex: none; width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset -2px -3px 6px rgba(0, 0, 0, 0.06); }
+.blob svg { width: 22px; height: 22px; }
+.b-primary { background: var(--primary-soft); color: var(--primary-deep); }
+.b-teal { background: var(--teal-soft); color: var(--teal-deep); }
+.b-success { background: var(--success-soft); color: var(--success); }
+.b-danger { background: var(--danger-soft); color: var(--danger); }
+.b-warning { background: var(--warning-soft); color: var(--warning); }
+.b-sky { background: var(--sky-soft); color: var(--sky); }
+.b-plum { background: var(--plum-soft); color: var(--plum); }
+section.clay h2 { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; font-size: 1.2rem; font-weight: 900; line-height: 1.35; }
+[lang="ur"] section.clay h2 { line-height: 1.8; }
+section.clay p { margin: 8px 0; color: var(--ink-soft); }
+section.clay ul, section.clay ol { margin: 8px 0; padding-inline-start: 22px; color: var(--ink-soft); }
+section.clay li { margin: 6px 0; }
+section.clay li::marker { color: var(--primary); font-weight: 900; }
+strong { color: var(--ink); font-weight: 800; }
+.toc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.toc a { text-decoration: none; font-size: 0.88rem; font-weight: 800; color: var(--ink-soft); background: var(--surface); padding: 7px 13px; border-radius: 999px; box-shadow: var(--clay); }
+.well { background: var(--sunken); box-shadow: var(--well); border-radius: 18px; padding: 14px 16px; margin: 12px 0 4px; color: var(--ink-soft); }
+.steps { list-style: none; padding: 0 !important; counter-reset: s; display: grid; gap: 10px; }
+.steps li > span { min-width: 0; }
+.grid > *, .facts > *, .two > * { min-width: 0; }
+.steps li { counter-increment: s; display: flex; gap: 12px; align-items: flex-start; margin: 0 !important; }
+.steps li::before {
+  content: counter(s); flex: none; width: 30px; height: 30px; border-radius: 11px; display: grid; place-items: center;
+  font-weight: 900; color: #fff; background: var(--primary);
+  box-shadow: 0 5px 10px rgba(194, 78, 36, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45), inset -2px -3px 6px rgba(120, 40, 15, 0.35);
+}
+.steps.teal li::before { background: var(--teal); box-shadow: 0 5px 10px rgba(31, 92, 85, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.4), inset -2px -3px 6px rgba(10, 50, 45, 0.35); }
+.path { font-weight: 800; color: var(--ink); background: var(--sunken); padding: 1px 8px; border-radius: 8px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.option-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+.option-head h2 { margin: 0 !important; }
+.two { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 8px; }
+.two .well h3 { margin: 0 0 4px; font-size: 1rem; color: var(--ink); }
+.two .well ul { margin: 0; }
+.fill { background: var(--warning-soft); color: var(--warning); border-radius: 6px; padding: 0 5px; font-weight: 800; }
+footer { margin-top: 26px; text-align: center; color: var(--muted); font-size: 0.88rem; }
+footer a { color: var(--muted); }
+[data-lang] { display: none; }
+html[data-show="en"] [data-lang="en"], html[data-show="ur"] [data-lang="ur"] { display: block; }
+html[data-show="en"] span[data-lang="en"], html[data-show="ur"] span[data-lang="ur"] { display: inline; }
+@media (max-width: 520px) { main { padding: 12px 12px 48px; } .clay { padding: 18px 16px; border-radius: 22px; } .hero { padding: 22px 18px; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media print { body { background: #fff; } .clay { box-shadow: none; border: 1px solid #ddd; backdrop-filter: none; } .seg, .toc { display: none; } }
 </style>
+<script>
+  // Language: ?lang=ur in the link, else the reader's last choice, else the browser language.
+  (function () {
+    var pick = 'en';
+    try {
+      var q = new URLSearchParams(location.search).get('lang');
+      var saved = localStorage.getItem('dukaan360.lang');
+      var nav = (navigator.language || '').toLowerCase();
+      pick = q === 'ur' || q === 'en' ? q : saved === 'ur' || saved === 'en' ? saved : nav.indexOf('ur') === 0 ? 'ur' : 'en';
+    } catch (e) {}
+    document.documentElement.setAttribute('data-show', pick);
+    document.documentElement.lang = pick;
+    document.documentElement.dir = pick === 'ur' ? 'rtl' : 'ltr';
+  })();
+</script>
 </head>
 <body>
 <main>
-  <h1>Delete your Dukaan360 backups and data</h1>
-  <p class="muted">Replace every text in [square brackets] before publishing.</p>
-
-  <div class="card">
-    <h2>In the app (fastest)</h2>
-    <ol>
-      <li>Open Dukaan360 and go to <strong>Settings → Google Drive backup</strong>.</li>
-      <li>Tap <strong>Delete all backups</strong> and type DELETE.</li>
-    </ol>
-    <p>Every Dukaan360 backup in your Google Drive and the backup note are deleted immediately, and the app is disconnected from
-    your Google account.</p>
+  <header class="top">
+    <a class="brand" href="privacy-policy.html"><svg viewBox="0 0 64 64" aria-hidden="true">
+  <defs>
+    <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F08A5D"/><stop offset="0.55" stop-color="#E2653A"/><stop offset="1" stop-color="#B9461F"/></linearGradient>
+    <radialGradient id="lh" cx="0.32" cy="0.3" r="0.55"><stop offset="0" stop-color="#fff" stop-opacity="0.35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="17" fill="url(#lg)"/>
+  <rect x="4" y="4" width="56" height="56" rx="17" fill="url(#lh)"/>
+  <rect x="14" y="16" width="36" height="4" rx="2" fill="#FFF7F1"/>
+  <path d="M14 20h9a4.5 4.5 0 0 1-9 0zM32 20h9a4.5 4.5 0 0 1-9 0z" fill="#FFF7F1"/>
+  <path d="M23 20h9a4.5 4.5 0 0 1-9 0zM41 20h9a4.5 4.5 0 0 1-9 0z" fill="#FDD3BF"/>
+  <g fill="#FFF7F1"><rect x="18" y="32" width="2.6" height="15" rx="0.6"/><rect x="22" y="32" width="1.2" height="15" rx="0.5"/><rect x="24.6" y="32" width="2.2" height="15" rx="0.6"/><rect x="28.2" y="32" width="1.2" height="15" rx="0.5"/><rect x="30.8" y="32" width="2.8" height="15" rx="0.6"/><rect x="35" y="32" width="1.2" height="15" rx="0.5"/><rect x="37.6" y="32" width="2.2" height="15" rx="0.6"/><rect x="41.2" y="32" width="1.2" height="15" rx="0.5"/><rect x="43.6" y="32" width="2.4" height="15" rx="0.6"/></g>
+</svg><span><b>Dukaan360</b><small><span data-lang="en">Point of sale for your shop</span><span data-lang="ur" class="ur">آپ کی دکان کا پوائنٹ آف سیل</span></small></span></a>
+    <div class="seg" role="group" aria-label="Language">
+      <button type="button" data-set="en">English</button>
+      <button type="button" data-set="ur" class="ur">اردو</button>
+    </div>
+  </header>
+  <nav class="nav seg" aria-label="Pages"><a href="privacy-policy.html" class=""><span data-lang="en">Privacy policy</span><span data-lang="ur" class="ur">پرائیویسی پالیسی</span></a><a href="delete-account.html" class="on"><span data-lang="en">Delete your data</span><span data-lang="ur" class="ur">ڈیٹا مٹائیں</span></a></nav>
+  <div data-lang="en" lang="en">
+<div class="clay hero">
+  <span class="chip teal">Takes about a minute</span>
+  <h1>Delete your Dukaan360 data</h1>
+  <p>Remove your backups from Google Drive and disconnect Dukaan360 from your Google account. Choose whichever way suits you.</p>
+</div>
+<section class="clay" style="margin-top:16px">
+  <h2><span class="blob b-sky"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span>What Dukaan360 stores, and where</h2>
+  <div class="two">
+    <div class="well"><h3>On your phone</h3><ul><li>All your shop data and settings</li><li>Removed by uninstalling the app or clearing its storage</li></ul></div>
+    <div class="well"><h3>In your Google Drive</h3><ul><li>Your 3 newest backups, in a hidden app folder</li><li>Only if you connected Google Drive backup</li></ul></div>
+    <div class="well"><h3>In Firebase (Google)</h3><ul><li>One short backup note: email, shop name, date and size of the last backup, phone model, app version</li></ul></div>
   </div>
-  <div class="card">
-    <h2>Without the app</h2>
-    <ol>
-      <li>Open <a href="https://drive.google.com/drive/settings">Google Drive settings</a> → <strong>Manage apps</strong> →
-        <strong>Dukaan360</strong> → <strong>Options</strong> → <strong>Delete hidden app data</strong>. This deletes the backups.</li>
-      <li>Open <a href="https://myaccount.google.com/connections">your Google account’s third-party connections</a>, choose
-        Dukaan360 and remove access.</li>
-    </ol>
-    <p>Or email <a href="mailto:[CONTACT EMAIL]?subject=Delete%20my%20Dukaan360%20data">[CONTACT EMAIL]</a> from your Google
-    account’s address with the subject “Delete my Dukaan360 data”. We delete the backup note within 30 days and reply to confirm.
-    (The backups themselves are in your own Google Drive, so only you can delete them, using step 1.)</p>
+</section>
+<div class="grid">
+<section class="clay">
+  <div class="option-head"><h2><span class="blob b-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5a1.5 1.5 0 0 1 3 0V12a1.5 1.5 0 0 1 3 0v3.5a5.5 5.5 0 0 1-5.5 5.5h-.7a5.5 5.5 0 0 1-4.3-2.1L5 16.2a1.6 1.6 0 0 1 2.4-2.1L9 15.5"/></svg></span>Option 1: in the app</h2><span class="chip success">Fastest</span></div>
+  <ol class="steps">
+    <li><span>Open Dukaan360 and go to <span class="path">Settings → Google Drive backup</span>.</span></li>
+    <li><span>Scroll down and tap <strong>Delete all backups</strong>.</span></li>
+    <li><span>Type <strong>DELETE</strong> and confirm. If Google asks, choose your account once more.</span></li>
+  </ol>
+  <div class="well">Every Dukaan360 backup in your Google Drive and your backup note are deleted <strong>immediately</strong>,
+  and Dukaan360 is disconnected from your Google account. The data on your phone is not touched.</div>
+</section>
+<section class="clay">
+  <div class="option-head"><h2><span class="blob b-teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9S9.5 5.5 12 3z"/></svg></span>Option 2: without the app</h2><span class="chip teal">From any browser</span></div>
+  <ol class="steps teal">
+    <li><span>Open <a href="https://drive.google.com/drive/settings">Google Drive settings</a> and choose <strong>Manage apps</strong>.</span></li>
+    <li><span>Find <strong>Dukaan360</strong>, open <strong>Options</strong> and choose <strong>Delete hidden app data</strong>. This deletes all your backups.</span></li>
+    <li><span>Open <a href="https://myaccount.google.com/connections">your Google account’s third-party connections</a>, choose
+      <strong>Dukaan360</strong> and remove its access.</span></li>
+  </ol>
+</section>
+<section class="clay">
+  <div class="option-head"><h2><span class="blob b-plum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg></span>Option 3: ask us</h2></div>
+  <p>Email <a class="fill" href="mailto:[CONTACT EMAIL]?subject=Delete%20my%20Dukaan360%20data">[CONTACT EMAIL]</a> from the email address of your Google account with the subject
+  <strong>“Delete my Dukaan360 data”</strong>. We delete your backup note within <strong>30 days</strong> and reply to confirm.</p>
+  <div class="well">Your backups are in <em>your</em> Google Drive, which we cannot access. To delete them, use option 1 or option 2.</div>
+</section>
+<section class="clay">
+  <h2><span class="blob b-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>Data on your phone</h2>
+  <p>Uninstall Dukaan360, or open <span class="path">Android Settings → Apps → Dukaan360 → Storage → Clear storage</span>.
+  Make a backup first if you may want your data again.</p>
+</section>
+<section class="clay">
+  <h2><span class="blob b-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l1 13h9l1-13"/><path d="M10.5 11v6M13.5 11v6"/></svg></span>What is deleted, and what is kept</h2>
+  <ul>
+    <li><strong>Deleted:</strong> every Dukaan360 backup in your Google Drive, the backup note in Firebase, and Dukaan360’s access to your Google account.</li>
+    <li><strong>Kept:</strong> nothing. We keep no copy of your backups or your note after deletion.</li>
+    <li><strong>Not affected:</strong> the data on your phone, until you uninstall the app or clear its storage.</li>
+  </ul>
+  <p>See our <a href="privacy-policy.html">privacy policy</a> for details.</p>
+</section>
+</div>
+</div>
+  <div data-lang="ur" lang="ur" dir="rtl">
+<div class="clay hero">
+  <span class="chip teal">تقریباً ایک منٹ لگتا ہے</span>
+  <h1>اپنا Dukaan360 ڈیٹا مٹائیں</h1>
+  <p>اپنے بیک اپ گوگل ڈرائیو سے ہٹائیں اور Dukaan360 کو اپنے گوگل اکاؤنٹ سے الگ کریں۔ جو طریقہ آسان لگے وہ چنیں۔</p>
+</div>
+<section class="clay" style="margin-top:16px">
+  <h2><span class="blob b-sky"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span>Dukaan360 کیا محفوظ کرتی ہے، اور کہاں</h2>
+  <div class="two">
+    <div class="well"><h3>آپ کے فون پر</h3><ul><li>دکان کا سارا ڈیٹا اور سیٹنگز</li><li>ایپ ان انسٹال کرنے یا اسٹوریج صاف کرنے سے مٹ جاتا ہے</li></ul></div>
+    <div class="well"><h3>آپ کی گوگل ڈرائیو میں</h3><ul><li>آپ کے سب سے نئے 3 بیک اپ، ایک چھپے ایپ فولڈر میں</li><li>صرف اگر آپ نے گوگل ڈرائیو بیک اپ جوڑا ہو</li></ul></div>
+    <div class="well"><h3>فائربیس (گوگل) میں</h3><ul><li>ایک مختصر بیک اپ نوٹ: ای میل، دکان کا نام، آخری بیک اپ کی تاریخ اور سائز، فون کا ماڈل، ایپ کا ورژن</li></ul></div>
   </div>
-  <div class="card">
-    <h2>What is deleted</h2>
-    <ul>
-      <li>Every Dukaan360 backup in your Google Drive</li>
-      <li>The short backup note (email, shop name, date and size of the latest backup)</li>
-      <li>Dukaan360’s access to your Google account</li>
-    </ul>
-    <p>Nothing is kept afterwards. Data stored on your phone is not affected: uninstall the app or clear its storage to remove it.</p>
-  </div>
+</section>
+<div class="grid">
+<section class="clay">
+  <div class="option-head"><h2><span class="blob b-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M12 10.5a1.5 1.5 0 0 1 3 0V12a1.5 1.5 0 0 1 3 0v3.5a5.5 5.5 0 0 1-5.5 5.5h-.7a5.5 5.5 0 0 1-4.3-2.1L5 16.2a1.6 1.6 0 0 1 2.4-2.1L9 15.5"/></svg></span>طریقہ 1: ایپ میں</h2><span class="chip success">سب سے تیز</span></div>
+  <ol class="steps">
+    <li><span>Dukaan360 کھولیں اور <span class="path">سیٹنگز ← گوگل ڈرائیو بیک اپ</span> پر جائیں۔</span></li>
+    <li><span>نیچے جا کر <strong>تمام بیک اپ مٹائیں</strong> دبائیں۔</span></li>
+    <li><span><strong>DELETE</strong> لکھ کر تصدیق کریں۔ اگر گوگل پوچھے تو اپنا اکاؤنٹ ایک بار پھر چنیں۔</span></li>
+  </ol>
+  <div class="well">آپ کی گوگل ڈرائیو میں Dukaan360 کا ہر بیک اپ اور بیک اپ نوٹ <strong>فوراً</strong> مٹ جاتے ہیں،
+  اور Dukaan360 آپ کے گوگل اکاؤنٹ سے الگ ہو جاتی ہے۔ آپ کے فون کا ڈیٹا ویسا ہی رہتا ہے۔</div>
+</section>
+<section class="clay">
+  <div class="option-head"><h2><span class="blob b-teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9s-1 6.5-3.5 9c-2.5-2.5-3.5-5.5-3.5-9S9.5 5.5 12 3z"/></svg></span>طریقہ 2: ایپ کے بغیر</h2><span class="chip teal">کسی بھی براؤزر سے</span></div>
+  <ol class="steps teal">
+    <li><span><a href="https://drive.google.com/drive/settings">گوگل ڈرائیو سیٹنگز</a> کھولیں اور <strong>Manage apps</strong> چنیں۔</span></li>
+    <li><span><strong>Dukaan360</strong> تلاش کریں، <strong>Options</strong> کھولیں اور <strong>Delete hidden app data</strong> چنیں۔ اس سے آپ کے سارے بیک اپ مٹ جاتے ہیں۔</span></li>
+    <li><span><a href="https://myaccount.google.com/connections">اپنے گوگل اکاؤنٹ کے تھرڈ پارٹی کنکشنز</a> کھولیں،
+      <strong>Dukaan360</strong> چنیں اور اس کی رسائی ختم کریں۔</span></li>
+  </ol>
+</section>
+<section class="clay">
+  <div class="option-head"><h2><span class="blob b-plum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg></span>طریقہ 3: ہم سے کہیں</h2></div>
+  <p>اپنے گوگل اکاؤنٹ والے ای میل سے <a class="fill" href="mailto:[CONTACT EMAIL]?subject=Delete%20my%20Dukaan360%20data">[CONTACT EMAIL]</a> پر ای میل کریں اور موضوع میں
+  <strong lang="en" dir="ltr">“Delete my Dukaan360 data”</strong> لکھیں۔ ہم <strong>30 دن</strong> کے اندر آپ کا بیک اپ نوٹ مٹا کر جواب میں تصدیق کریں گے۔</p>
+  <div class="well">آپ کے بیک اپ <em>آپ کی</em> گوگل ڈرائیو میں ہیں جس تک ہماری رسائی نہیں۔ انہیں مٹانے کے لیے طریقہ 1 یا طریقہ 2 استعمال کریں۔</div>
+</section>
+<section class="clay">
+  <h2><span class="blob b-warning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>فون پر موجود ڈیٹا</h2>
+  <p>Dukaan360 ان انسٹال کریں، یا <span class="path">اینڈرائیڈ سیٹنگز ← ایپس ← Dukaan360 ← اسٹوریج ← اسٹوریج صاف کریں</span> کھولیں۔
+  اگر ڈیٹا دوبارہ چاہیے ہو سکتا ہے تو پہلے بیک اپ بنا لیں۔</p>
+</section>
+<section class="clay">
+  <h2><span class="blob b-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l1 13h9l1-13"/><path d="M10.5 11v6M13.5 11v6"/></svg></span>کیا مٹتا ہے، اور کیا رکھا جاتا ہے</h2>
+  <ul>
+    <li><strong>مٹ جاتا ہے:</strong> آپ کی گوگل ڈرائیو میں Dukaan360 کا ہر بیک اپ، فائربیس میں بیک اپ نوٹ، اور آپ کے گوگل اکاؤنٹ تک Dukaan360 کی رسائی۔</li>
+    <li><strong>رکھا جاتا ہے:</strong> کچھ نہیں۔ مٹانے کے بعد ہم آپ کے بیک اپ یا نوٹ کی کوئی کاپی نہیں رکھتے۔</li>
+    <li><strong>متاثر نہیں ہوتا:</strong> آپ کے فون کا ڈیٹا، جب تک آپ ایپ ان انسٹال نہ کریں یا اس کی اسٹوریج صاف نہ کریں۔</li>
+  </ul>
+  <p>تفصیل کے لیے ہماری <a href="privacy-policy.html?lang=ur">پرائیویسی پالیسی</a> دیکھیں۔</p>
+</section>
+</div>
+</div>
+  <footer>
+    <span data-lang="en">© 2026 Dukaan360 · <a href="privacy-policy.html">Privacy policy</a> · <a href="delete-account.html">Delete your data</a></span>
+    <span data-lang="ur">© 2026 Dukaan360 · <a href="privacy-policy.html">پرائیویسی پالیسی</a> · <a href="delete-account.html">ڈیٹا مٹائیں</a></span>
+  </footer>
 </main>
+<script>
+  (function () {
+    var root = document.documentElement;
+    var buttons = document.querySelectorAll('[data-set]');
+    function show(lang) {
+      root.setAttribute('data-show', lang);
+      root.lang = lang;
+      root.dir = lang === 'ur' ? 'rtl' : 'ltr';
+      document.title = lang === 'ur' ? 'ڈیٹا مٹائیں · Dukaan360' : 'Delete your data · Dukaan360';
+      buttons.forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-set') === lang); b.setAttribute('aria-pressed', b.getAttribute('data-set') === lang); });
+      try { localStorage.setItem('dukaan360.lang', lang); } catch (e) {}
+    }
+    buttons.forEach(function (b) { b.addEventListener('click', function () { show(b.getAttribute('data-set')); }); });
+    show(root.getAttribute('data-show') || 'en');
+  })();
+</script>
 </body>
 </html>
