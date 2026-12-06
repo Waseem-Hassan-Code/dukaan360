@@ -227,6 +227,27 @@ module.exports = config;
   will also be right-to-left until you switch Dukaan360 back to English. A development build doesn't have this.
 - Also fixed: on A4 invoices the number column headings now line up with their figures.
 
+## Installable APK (for your phone, without Expo Go)
+
+Run in PowerShell from the project folder:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\build-apk.ps1
+```
+
+- It generates the Android project, builds a release APK and saves it as `Dukaan360-<version>.apk` in the project
+  folder. Send it to your phone and tap it to install (allow "Install unknown apps" when asked).
+- Add `-Install` to install straight onto a phone connected by USB with USB debugging on.
+- Default build is for arm64 phones (practically every phone from the last 7 years). Add `-AllArchitectures` for
+  very old phones or emulators.
+- The first build downloads Gradle and libraries and takes 10 to 20 minutes; later builds are a few minutes.
+- The script maps the folder to a temporary drive letter, because the Android native build breaks on the space in
+  "Mobile Apps" and on long Windows paths. The mapping is removed at the end.
+- `.env` is read at build time: without it the APK works but Account and cloud backup say they are not set up.
+- The APK is signed with the standard Android debug key: fine for your phones and testers, and each new build
+  installs over the old one. Uninstall any older copy that came from a different build first. Google Play needs a
+  private upload key, which comes with the release phase.
+
 ## Next phases
 
 8. Development build: Bluetooth thermal printers (ESC/POS), cash drawer kick, Google sign-in.
