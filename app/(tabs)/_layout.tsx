@@ -23,8 +23,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="sell" />
       <Tabs.Screen name="products" />
       <Tabs.Screen name="sales" />
-      {/* Reached from the gear on Home; not shown in the tab bar. */}
-      <Tabs.Screen name="settings" options={{ href: null }} />
     </Tabs>
   );
 }

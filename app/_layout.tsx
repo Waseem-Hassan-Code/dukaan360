@@ -67,6 +67,8 @@ export default function RootLayout() {
                   <Stack.Screen name="categories" />
                   <Stack.Screen name="currency" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
                   <Stack.Screen name="display" />
+                  <Stack.Screen name="settings" />
+                  <Stack.Screen name="delete-account" />
                 </Stack>
                 <StaffOverlays />
                 <DisplayWatcher />

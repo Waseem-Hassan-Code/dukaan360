@@ -301,8 +301,24 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-apk.ps1
 - `.env` is read at build time: without `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` the APK works but the Google Drive backup
   screen says it is not set up.
 - The APK is signed with the standard Android debug key: fine for your phones and testers, and each new build
-  installs over the old one. Uninstall any older copy that came from a different build first. Google Play needs a
-  private upload key, which comes with the release phase.
+  installs over the old one. Uninstall any older copy that came from a different build first.
+
+## Google Play bundle (.aab)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\build-apk.ps1 -Release
+```
+
+- The first time it creates your **upload key** in `credentials\dukaan360-upload.keystore` and asks you to choose
+  a password. **Back up that file and the password** (Google Drive and a USB stick): every update must be signed
+  with the same key. If it is ever lost, Play Console → App integrity → "Request upload key reset".
+- Every `-Release` build raises `android.versionCode` in `app.json` by 1 (Play refuses a number it has seen).
+  `-KeepVersionCode` rebuilds with the same number. Change `version` (e.g. 1.0.1) yourself for each update users see.
+- Output: `Dukaan360-<version>-<versionCode>.aab` in the project folder, plus the key's SHA-1 printed at the end.
+- Upload it in Play Console → Test and release → Testing → Closed testing → Create new release.
+- After the first upload, copy the **App signing key** SHA-1 from Play Console → Test and release → App integrity
+  and add it as one more Android OAuth client in Google Cloud (same package name), or Google sign-in fails for
+  people who install from Play.
 
 ## Next phases
 

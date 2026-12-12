@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dukaan360",
     "slug": "dukaan360",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
     "scheme": "dukaan360",
@@ -14,6 +14,7 @@
     },
     "android": {
       "package": "com.waseem.dukaan360",
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundImage": "./assets/images/adaptive-icon-background.png",

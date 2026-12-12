@@ -9,6 +9,7 @@ import { createProduct, getProduct } from '../products';
 import { completeSale } from '../sales';
 import { createStaff, getActor, listStaff, setActor } from '../staff';
 import { makeSnapshot, readSnapshot, restoreSnapshot } from '../snapshot';
+import { eraseAllData } from '../erase';
 import { toCartProduct, type ProductInput } from '../types';
 import { addToCart, computeCart, emptyCart } from '../../lib/cart';
 import { toMoney } from '../../lib/money';
@@ -136,4 +137,25 @@ test('snapshot: an older backup loads into today’s tables; bad files are refus
   // Nothing changed after the refusals, and the database is usable.
   assert.equal((await dev!.getAllAsync('SELECT id FROM sales', [])).length, 1);
   await createProduct(dev!, product({ name: 'After' }), 1);
+});
+
+test('erase: every row goes, the tables stay and the app works again', async (t) => {
+  const db = await fresh();
+  if (!db) return t.skip('node:sqlite not available');
+  const p = await createProduct(db, product(), 10);
+  const ali = await createStaff(db, { name: 'Ali', role: 'owner', pin: '5820' });
+  await setActor(db, ali);
+  await sell(db, p, 2);
+  const removed = await eraseAllData(db);
+  assert.ok(removed > 0);
+  for (const table of ['products', 'sales', 'sale_items', 'stock_movements', 'staff', 'audit_log', 'app_session']) {
+    const r = await db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`, []);
+    assert.equal(r?.n, 0, `${table} is empty`);
+  }
+  assert.equal(await getActor(db), null);
+  const v = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version', []);
+  assert.equal(v?.user_version, SCHEMA_VERSION, 'schema untouched');
+  const again = await createProduct(db, product({ name: 'Fresh start' }), 3);
+  await sell(db, again, 1);
+  assert.equal((await db.getAllAsync('SELECT id FROM sales', [])).length, 1);
 });

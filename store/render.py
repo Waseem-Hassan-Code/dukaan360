@@ -6,7 +6,9 @@
 import asyncio
 import base64
 import json
+import os
 import pathlib
+import shutil
 import sys
 
 from playwright.async_api import async_playwright
@@ -205,9 +207,27 @@ p{{margin:26px 0 0;font-weight:800;font-size:40px;line-height:1.3;color:#5C4E42;
 </body></html>"""
 
 
+def chrome_path() -> str:
+    candidates = [
+        os.environ.get('CHROME_PATH'),
+        shutil.which('google-chrome'),
+        shutil.which('chromium'),
+        shutil.which('chromium-browser'),
+        shutil.which('chrome'),
+    ]
+    if sys.platform == 'win32':
+        for root in (os.environ.get('PROGRAMFILES'), os.environ.get('PROGRAMFILES(X86)'), os.environ.get('LOCALAPPDATA')):
+            if root:
+                candidates.append(str(pathlib.Path(root) / 'Google' / 'Chrome' / 'Application' / 'chrome.exe'))
+    for candidate in candidates:
+        if candidate and pathlib.Path(candidate).is_file():
+            return candidate
+    raise FileNotFoundError('Google Chrome was not found. Set CHROME_PATH to its executable.')
+
+
 async def render(pages: list[tuple[str, str, int, int, bool]]) -> None:
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome')
+        b = await p.chromium.launch(executable_path=chrome_path())
         for html, out, w, h, transparent in pages:
             pg = await b.new_page(viewport={'width': w, 'height': h}, device_scale_factor=1)
             await pg.set_content(html)

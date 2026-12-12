@@ -33,6 +33,7 @@ import { BusinessTypeSheet } from '@/components/BusinessTypePicker';
 import { BUSINESS_TYPES } from '@/lib/business';
 import { Guard } from '@/components/staff/Guard';
 import { useAccount } from '@/state/account';
+import { useStaff } from '@/state/staff';
 import { LANGUAGES, getLanguage, t, tk } from '@/i18n';
 import { readPrefs } from '@/state/prefs';
 
@@ -91,6 +92,7 @@ function BusinessSheet({ visible, onClose }: { visible: boolean; onClose: () => 
 function SettingsScreenInner() {
   const { settings, update, money, locale } = useSettings();
   const account = useAccount();
+  const staff = useStaff();
   const db = useDb();
   const confirm = useConfirm();
   const toast = useToast();
@@ -142,7 +144,7 @@ function SettingsScreenInner() {
   );
 
   return (
-    <ScrollScreen>
+    <ScrollScreen tabBar={false}>
       <Header title={t('Settings')} subtitle={t('Shop, money, receipts and scanning')} back />
 
       <Animated.View entering={enterItem(0)}>
@@ -382,6 +384,19 @@ function SettingsScreenInner() {
             subtitle={settings.staffEnabled ? t('On: everyone signs in with a PIN') : t('Off: give each person their own PIN')}
             onPress={() => router.push('/staff')}
           />
+          {staff.can('backup') ? (
+            <>
+              <Divider />
+              <ListRow
+                icon="account-remove-outline"
+                iconColor={colors.danger}
+                iconBg={colors.dangerSoft}
+                title={t('Delete account and data')}
+                subtitle={t('Delete online backups, or erase everything on this phone')}
+                onPress={() => router.push('/delete-account')}
+              />
+            </>
+          ) : null}
         </Clay>
       </Animated.View>
 

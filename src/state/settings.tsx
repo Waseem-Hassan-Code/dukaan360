@@ -176,6 +176,8 @@ function load(): Settings {
 type SettingsApi = {
   settings: Settings;
   update: (patch: Partial<Settings>) => void;
+  /** Back to a fresh install's settings (used when erasing all data). */
+  reset: () => void;
   locale: string;
   money: MoneyFormat;
   pricing: PricingSettings;
@@ -205,10 +207,21 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const reset = useCallback(() => {
+    const fresh = defaultSettings();
+    try {
+      Storage.removeItemSync(KEY);
+    } catch {
+      // Falls back to writing the defaults below.
+    }
+    setSettings(fresh);
+  }, []);
+
   const api = useMemo<SettingsApi>(
     () => ({
       settings,
       update,
+      reset,
       locale,
       money: { currency: settings.currency, decimals: settings.decimals, locale },
       pricing: {
@@ -229,7 +242,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       },
       docExtras: { terms: settings.invoiceTerms, bankDetails: settings.bankDetails },
     }),
-    [settings, update, locale],
+    [settings, update, reset, locale],
   );
 
   return <SettingsContext.Provider value={api}>{children}</SettingsContext.Provider>;

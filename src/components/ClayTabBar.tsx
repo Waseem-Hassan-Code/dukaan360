@@ -24,7 +24,7 @@ export type TabBarProps = {
   navigation?: Emitter & { navigate: (name: string) => void };
 };
 
-/** Tabs shown in the bar, in order. Other tab routes (settings) are reachable but not shown. */
+/** Tabs shown in the bar, in order. */
 const TABS: Record<string, { label: string; icon: IconName; active: IconName }> = {
   index: { label: t('Home'), icon: 'view-dashboard-outline', active: 'view-dashboard' },
   parties: { label: t('Ledger'), icon: 'book-account-outline', active: 'book-account' },
